@@ -1,0 +1,2044 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TR-STORM XMAS | Türkiye Kış, Yağmur & Hortum Radarı</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Tone.js for Radar & Holiday Chime Sound Effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        radar: {
+                            950: '#040a0f',
+                            900: '#08151e',
+                            800: '#0e2330',
+                            700: '#163547',
+                            accent: '#10b981',
+                            xmasRed: '#ef4444',
+                            xmasGold: '#f59e0b',
+                            ice: '#38bdf8'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: radial-gradient(circle at top, #0a1d29 0%, #04090e 65%, #020508 100%);
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        
+        /* Özel Kaydırma Çubuğu */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #061017;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1d3f54;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #ef4444;
+        }
+
+        /* Radar Grid Arka Planı */
+        .radar-grid {
+            background-image: 
+                linear-gradient(to right, rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(16, 185, 129, 0.08) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+
+        /* Doppler Radar Dönen Tarayıcı */
+        @keyframes radarSweep {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .radar-sweep {
+            background: conic-gradient(from 0deg, rgba(16, 185, 129, 0.35) 0deg, rgba(239, 68, 68, 0.08) 45deg, transparent 90deg);
+            animation: radarSweep 5s linear infinite;
+            transform-origin: center center;
+        }
+        .radar-sweep-rain {
+            background: conic-gradient(from 0deg, rgba(56, 189, 248, 0.38) 0deg, rgba(16, 185, 129, 0.1) 45deg, transparent 90deg);
+            animation: radarSweep 5s linear infinite;
+            transform-origin: center center;
+        }
+        .radar-sweep-snow {
+            background: conic-gradient(from 0deg, rgba(192, 132, 252, 0.42) 0deg, rgba(186, 230, 253, 0.12) 45deg, transparent 90deg);
+            animation: radarSweep 5s linear infinite;
+            transform-origin: center center;
+        }
+
+        /* Yılbaşı Işık Zinciri Animasyonu */
+        @keyframes xmasTwinkle {
+            0%, 100% { opacity: 1; transform: scale(1); filter: brightness(1.2); }
+            50% { opacity: 0.35; transform: scale(0.82); filter: brightness(0.7); }
+        }
+        .xmas-bulb-1 { animation: xmasTwinkle 1.6s infinite ease-in-out 0s; }
+        .xmas-bulb-2 { animation: xmasTwinkle 1.6s infinite ease-in-out 0.4s; }
+        .xmas-bulb-3 { animation: xmasTwinkle 1.6s infinite ease-in-out 0.8s; }
+        .xmas-bulb-4 { animation: xmasTwinkle 1.6s infinite ease-in-out 1.2s; }
+
+        /* Şehir Noktası Nabız Efekti */
+        @keyframes cityPulse {
+            0% { r: 6; opacity: 1; }
+            100% { r: 19; opacity: 0; }
+        }
+        .city-pulse {
+            animation: cityPulse 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+        }
+
+        /* Harita Yakınlaştırma Geçişi */
+        #map-transform-group {
+            transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+            transform-origin: center center;
+        }
+
+        /* Karton Doku Efekti */
+        .cardboard-texture {
+            background-color: #b48a5a;
+            background-image: repeating-linear-gradient(
+                90deg,
+                rgba(0,0,0,0.04) 0px,
+                rgba(0,0,0,0.04) 2px,
+                transparent 2px,
+                transparent 6px
+            );
+        }
+
+        /* Şeker Kamışı Şerit (Christmas Candy Cane Border) */
+        .candy-cane-bar {
+            background: repeating-linear-gradient(
+                -45deg,
+                #ef4444,
+                #ef4444 10px,
+                #f8fafc 10px,
+                #f8fafc 20px,
+                #10b981 20px,
+                #10b981 30px
+            );
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans selection:bg-red-500 selection:text-white relative">
+
+    <!-- Arka Plan Kar Yağışı Canvas -->
+    <canvas id="snow-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+    <!-- Yılbaşı Şeker Kamışı Üst Şerit & Işık Zinciri -->
+    <div class="w-full h-1.5 candy-cane-bar z-40"></div>
+    <div class="w-full bg-radar-950/90 border-b border-red-500/20 py-1 px-4 flex items-center justify-around overflow-hidden z-40 select-none">
+        <div class="flex items-center gap-4 sm:gap-7">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_10px_#ef4444] xmas-bulb-1"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] xmas-bulb-2"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24] xmas-bulb-3"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8] xmas-bulb-4"></span>
+            <span class="hidden sm:inline-block text-[11px] font-mono tracking-wider text-amber-300/90">
+                🎄 KIŞ & YILBAŞI ÖZEL SÜRÜMÜ • KIŞ SÜPERHÜCRELERİ, KAR FIRTINASI & YAĞMUR RADARI AKTİF ❄️
+            </span>
+            <span class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_10px_#ef4444] xmas-bulb-2"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] xmas-bulb-3"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24] xmas-bulb-4"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8] xmas-bulb-1"></span>
+        </div>
+    </div>
+
+    <!-- Üst Navigasyon / Radar Durum Çubuğu -->
+    <header class="bg-radar-900/95 backdrop-blur-md border-b border-slate-800/90 sticky top-0 z-40 px-4 py-3 shadow-lg shadow-black/40">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Logo ve Başlık -->
+            <div class="flex items-center gap-3">
+                <div class="relative w-11 h-11 rounded-xl bg-gradient-to-br from-red-500/20 via-emerald-500/15 to-sky-500/20 border border-red-500/40 flex items-center justify-center text-red-400 shadow-[0_0_20px_rgba(239,68,68,0.25)]">
+                    <i class="fa-solid fa-tornado text-xl text-emerald-400 animate-pulse"></i>
+                    <span class="absolute -top-2 -left-1.5 text-sm rotate-[-18deg] select-none" title="Mutlu Yıllar Storm Chasers!">🎅</span>
+                    <span class="absolute -bottom-1 -right-1 text-xs text-sky-300">❄️</span>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-black tracking-tight text-white">
+                            TR-STORM <span class="text-red-500">XMAS</span> <span class="text-emerald-400">RADAR</span>
+                        </h1>
+                        <span class="hidden md:inline-block px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/40 rounded-md">
+                            v3.0 WINTER EDITION
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400">Türkiye Hortum, Yağmur, Kar & Karton Araç Gözlem Ağı</p>
+                </div>
+            </div>
+
+            <!-- Hızlı Şehir Seçici & Kontroller -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
+                <!-- Şehir Dropdown -->
+                <div class="relative flex-1 sm:flex-initial min-w-[175px]">
+                    <i class="fa-solid fa-location-crosshairs absolute left-3 top-1/2 -translate-y-1/2 text-red-400 text-xs"></i>
+                    <select id="city-selector" onchange="selectCity(this.value)" class="w-full bg-radar-800 hover:bg-radar-700 text-slate-100 text-xs sm:text-sm font-semibold rounded-xl pl-8 pr-8 py-2.5 border border-slate-700 focus:border-red-500 focus:outline-none transition cursor-pointer appearance-none">
+                        <option value="ALL">🇹🇷 Tüm Türkiye (Ulusal Radar)</option>
+                    </select>
+                    <i class="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+                </div>
+
+                <!-- Kar Yağışı Efekti Aç/Kapat -->
+                <button id="toggle-snow-btn" onclick="toggleSnowEffect()" class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/40 hover:bg-sky-500/30 transition cursor-pointer" title="Ekrandaki Kar Yağışı Efektini Aç/Kapat">
+                    <span>❄️</span>
+                    <span class="hidden lg:inline" id="snow-btn-text">Kar: AÇIK</span>
+                </button>
+
+                <!-- Ses Uyarısı / Radar Sesi -->
+                <button id="toggle-sound-btn" onclick="toggleSound()" class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold bg-radar-800 text-slate-300 border border-slate-700 hover:border-slate-500 transition cursor-pointer" title="Radar Sonar ve Yılbaşı Zil Sesi">
+                    <i id="sound-icon" class="fa-solid fa-volume-xmark text-slate-400"></i>
+                    <span class="hidden lg:inline" id="sound-text">Ses Kapalı</span>
+                </button>
+
+                <!-- Yeni Karton Araç Ekle Butonu -->
+                <button onclick="openAddVehicleModal()" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-red-600 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white shadow-lg shadow-red-600/25 transition cursor-pointer">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Karton Araç Ekle</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Bildirim Toast Mesajı -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Ana İçerik Grid -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-5 z-10">
+        
+        <!-- SOL KOLON (7 Birim): İnteraktif Türkiye Çok Katmanlı Doppler Haritası & Risk Analizi -->
+        <section class="lg:col-span-7 flex flex-col gap-4">
+            <!-- Harita Kartı -->
+            <div class="relative bg-radar-900/95 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+                <!-- Harita Üst Bilgi & Katman Değiştirici Şeridi -->
+                <div class="px-4 py-3 bg-radar-950/90 border-b border-slate-800/90 flex flex-wrap items-center justify-between gap-2 z-10">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+                        <span class="text-xs font-mono font-bold text-slate-200 tracking-wide">CANLI METEOROLOJİ RADARI</span>
+                        <span id="utc-clock" class="text-xs font-mono text-emerald-400 bg-emerald-950/70 px-2 py-0.5 rounded border border-emerald-800/60">12:00:00 TRT</span>
+                    </div>
+
+                    <!-- Radar Katmanı Seçici (Hortum / Yağmur / Kar) -->
+                    <div class="flex items-center gap-1 bg-radar-900 p-1 rounded-xl border border-slate-800">
+                        <button onclick="setRadarMode('tornado')" id="mode-tornado" class="radar-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-red-500/25 text-red-300 border border-red-500/40 transition cursor-pointer">
+                            🌪️ Hortum
+                        </button>
+                        <button onclick="setRadarMode('rain')" id="mode-rain" class="radar-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-sky-300 transition cursor-pointer">
+                            🌧️ Yağmur
+                        </button>
+                        <button onclick="setRadarMode('snow')" id="mode-snow" class="radar-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-purple-300 transition cursor-pointer">
+                            ❄️ Kar & Tipi
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Harita Renk Skalası & Sıfırlama Çubuğu -->
+                <div class="px-4 py-1.5 bg-radar-950/60 border-b border-slate-800/60 flex items-center justify-between text-[10px] font-mono">
+                    <div id="radar-legend" class="flex items-center gap-2 text-slate-300">
+                        <span class="text-slate-400">dBZ Şiddeti:</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>Hafif</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>Orta</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-orange-500"></span>Şiddetli</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-red-600"></span>Süperhücre</span>
+                    </div>
+                    <button onclick="resetZoom()" id="reset-zoom-btn" class="hidden text-[11px] font-bold bg-red-500/20 hover:bg-red-500/30 text-red-300 px-2.5 py-0.5 rounded-md border border-red-500/40 transition cursor-pointer">
+                        <i class="fa-solid fa-compress mr-1"></i> Tüm Türkiye'ye Dön
+                    </button>
+                </div>
+
+                <!-- İnteraktif SVG Harita Alanı -->
+                <div class="relative w-full aspect-[16/9] sm:aspect-[16/8.6] bg-radar-950 radar-grid overflow-hidden select-none flex items-center justify-center">
+                    <!-- Radar Daireleri (Arka Plan) -->
+                    <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-35">
+                        <div class="w-[88%] aspect-square rounded-full border border-emerald-500/35"></div>
+                        <div class="absolute w-[62%] aspect-square rounded-full border border-red-500/30 border-dashed"></div>
+                        <div class="absolute w-[36%] aspect-square rounded-full border border-sky-400/35"></div>
+                        <div class="absolute w-full h-[1px] bg-emerald-500/25"></div>
+                        <div class="absolute h-full w-[1px] bg-emerald-500/25"></div>
+                    </div>
+
+                    <!-- Dönen Doppler Radar Tarayıcı Efekti -->
+                    <div id="radar-sweep-overlay" class="absolute w-[145%] aspect-square rounded-full radar-sweep pointer-events-none z-10"></div>
+
+                    <!-- Türkiye SVG Haritası -->
+                    <svg id="turkey-svg" viewBox="0 0 1000 460" class="w-full h-full z-20 drop-shadow-[0_0_18px_rgba(16,185,129,0.18)]">
+                        <defs>
+                            <!-- Hortum / Süperhücre Gradyanları -->
+                            <radialGradient id="grad-tornado-high" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stop-color="#ef4444" stop-opacity="0.88"/>
+                                <stop offset="45%" stop-color="#f97316" stop-opacity="0.58"/>
+                                <stop offset="75%" stop-color="#eab308" stop-opacity="0.32"/>
+                                <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+                            </radialGradient>
+                            <radialGradient id="grad-tornado-med" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.78"/>
+                                <stop offset="55%" stop-color="#10b981" stop-opacity="0.38"/>
+                                <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+                            </radialGradient>
+
+                            <!-- Yağmur Radarı Gradyanları -->
+                            <radialGradient id="grad-rain-high" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stop-color="#0284c7" stop-opacity="0.88"/>
+                                <stop offset="45%" stop-color="#38bdf8" stop-opacity="0.6"/>
+                                <stop offset="75%" stop-color="#10b981" stop-opacity="0.35"/>
+                                <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+                            </radialGradient>
+                            <radialGradient id="grad-rain-med" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.75"/>
+                                <stop offset="60%" stop-color="#34d399" stop-opacity="0.35"/>
+                                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+                            </radialGradient>
+
+                            <!-- Kar & Tipi Radarı Gradyanları -->
+                            <radialGradient id="grad-snow-high" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.92"/>
+                                <stop offset="40%" stop-color="#c084fc" stop-opacity="0.68"/>
+                                <stop offset="75%" stop-color="#7dd3fc" stop-opacity="0.4"/>
+                                <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+                            </radialGradient>
+                            <radialGradient id="grad-snow-med" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.82"/>
+                                <stop offset="55%" stop-color="#a855f7" stop-opacity="0.42"/>
+                                <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0"/>
+                            </radialGradient>
+                        </defs>
+
+                        <!-- Zoom & Pan Grubu -->
+                        <g id="map-transform-group">
+                            <!-- Trakya -->
+                            <path d="M 75,85 L 125,65 L 175,78 L 195,98 L 175,112 L 135,118 L 95,135 L 72,115 Z" 
+                                  fill="#0c2333" stroke="#225370" stroke-width="2" class="transition-colors duration-300"/>
+                            <!-- Anadolu Yarımadası -->
+                            <path d="M 198,118 L 245,112 L 295,105 L 350,82 L 420,75 L 495,88 L 575,95 L 655,102 L 735,98 L 815,82 L 895,78 L 945,105 L 955,155 L 935,215 L 950,265 L 910,305 L 840,302 L 775,312 L 705,315 L 635,322 L 575,345 L 545,382 L 520,375 L 525,332 L 475,325 L 415,348 L 355,365 L 295,355 L 245,362 L 185,355 L 135,335 L 115,285 L 122,225 L 115,175 L 145,142 Z" 
+                                  fill="#0c2333" stroke="#225370" stroke-width="2.2" class="transition-colors duration-300"/>
+                            <!-- Kıbrıs -->
+                            <path d="M 475,408 L 525,398 L 548,392 L 522,415 L 485,422 Z" 
+                                  fill="#091924" stroke="#16364a" stroke-width="1.5"/>
+
+                            <!-- Bölgesel Radar Koordinat Çizgileri -->
+                            <path d="M 220,180 Q 450,150 780,175 M 200,260 Q 500,240 850,250 M 350,95 L 340,350 M 550,95 L 540,340 M 730,100 L 720,305" 
+                                  fill="none" stroke="#1b435c" stroke-width="0.8" stroke-dasharray="4 4"/>
+
+                            <!-- Hareketli Hava Kütleleri (Moda Göre Dinamik Değişir) -->
+                            <g id="storm-cells-layer"></g>
+
+                            <!-- Şehir İşaretçileri -->
+                            <g id="cities-layer"></g>
+                        </g>
+                    </svg>
+
+                    <!-- Harita Alt Köşe Hızlı Şehir Hapları -->
+                    <div class="absolute bottom-2.5 left-3 right-3 z-30 flex items-center gap-1.5 overflow-x-auto pb-1">
+                        <span class="text-[10px] font-mono uppercase text-amber-300 bg-radar-950/90 px-2 py-1 rounded-md border border-amber-500/30 shrink-0">🎄 Hızlı Odak:</span>
+                        <div id="quick-city-pills" class="flex items-center gap-1.5"></div>
+                    </div>
+                </div>
+
+                <!-- 6'lı Kapsamlı Risk & Hava Durumu Telemetri Paneli (Yağmur, Kar, Hortum, CAPE, Rüzgar, Dolu) -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 divide-y sm:divide-y-0 border-t border-slate-800 bg-radar-900">
+                    <!-- 1. Hortum Riski -->
+                    <div class="p-3 border-r border-b border-slate-800 flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-red-500/15 border border-red-500/35 flex items-center justify-center text-red-400 shrink-0">
+                            <i class="fa-solid fa-tornado"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-[10px] font-mono uppercase text-slate-400">Hortum Riski</div>
+                            <div id="stat-tornado-risk" class="text-xs sm:text-sm font-mono font-extrabold text-red-400 truncate">YÜKSEK (%72)</div>
+                            <div id="stat-cape" class="text-[10px] text-slate-400 font-mono">CAPE: 1,950 J/kg</div>
+                        </div>
+                    </div>
+
+                    <!-- 2. Yağmur Riski -->
+                    <div class="p-3 sm:border-r border-b border-slate-800 flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/35 flex items-center justify-center text-sky-400 shrink-0">
+                            <i class="fa-solid fa-cloud-showers-heavy"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-[10px] font-mono uppercase text-slate-400">Yağmur & Sel Riski</div>
+                            <div id="stat-rain-risk" class="text-xs sm:text-sm font-mono font-extrabold text-sky-400 truncate">%85 (34 mm/sa)</div>
+                            <div id="stat-rain-note" class="text-[10px] text-slate-400 truncate">Sağanak & Su Baskını</div>
+                        </div>
+                    </div>
+
+                    <!-- 3. Kar & Tipi Riski -->
+                    <div class="p-3 border-r sm:border-r-0 border-b border-slate-800 flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-400/35 flex items-center justify-center text-purple-300 shrink-0">
+                            <i class="fa-solid fa-snowflake"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-[10px] font-mono uppercase text-slate-400">Kar & Tipi Riski</div>
+                            <div id="stat-snow-risk" class="text-xs sm:text-sm font-mono font-extrabold text-purple-300 truncate">%64 (18 cm Kar)</div>
+                            <div id="stat-snow-note" class="text-[10px] text-slate-400 truncate">Yükseklerde Yoğun Kar</div>
+                        </div>
+                    </div>
+
+                    <!-- 4. Rüzgar Hamlesi -->
+                    <div class="p-3 sm:border-r border-b sm:border-b-0 border-slate-800 flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-emerald-400 shrink-0">
+                            <i class="fa-solid fa-wind"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-[10px] font-mono uppercase text-slate-400">Hamle Rüzgarı</div>
+                            <div id="stat-wind" class="text-xs sm:text-sm font-mono font-extrabold text-emerald-400 truncate">84 km/s (Güneybatı)</div>
+                            <div id="stat-temp" class="text-[10px] text-slate-400 font-mono">Sıcaklık: 4°C / Hissedilen -1°C</div>
+                        </div>
+                    </div>
+
+                    <!-- 5. Dolu & Şimşek Aktivitesi -->
+                    <div class="p-3 border-r border-slate-800 flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400 shrink-0">
+                            <i class="fa-solid fa-bolt"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-[10px] font-mono uppercase text-slate-400">Dolu & Şimşek</div>
+                            <div id="stat-hail" class="text-xs sm:text-sm font-mono font-extrabold text-amber-400 truncate">2.5 cm Dolu Riski</div>
+                            <div id="stat-lightning" class="text-[10px] text-slate-400 truncate">42 Çakım / Dakika</div>
+                        </div>
+                    </div>
+
+                    <!-- 6. Karton Araç Filosu -->
+                    <div class="p-3 flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-amber-600/20 border border-amber-500/40 flex items-center justify-center text-amber-300 shrink-0">
+                            <i class="fa-solid fa-truck-monster"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-[10px] font-mono uppercase text-slate-400">Karton Takip Filosu</div>
+                            <div id="stat-vehicles" class="text-xs sm:text-sm font-mono font-extrabold text-amber-300 truncate">15 Araç Sahada</div>
+                            <div class="text-[10px] text-slate-400 truncate">Kış Zırhı Aktif</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 24 Saatlik Yağmur, Kar & Fırtına Tahmin Çizelgesi -->
+            <div class="bg-radar-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h3 class="text-xs font-mono font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left text-sky-400"></i> 24 Saatlik Yağmur, Kar & Fırtına Zaman Çizelgesi
+                    </h3>
+                    <span id="forecast-city-label" class="text-[11px] font-mono text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30">Türkiye Geneli</span>
+                </div>
+                <div id="hourly-forecast-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                    <!-- JS ile saatlik tahmin kartları doldurulacak -->
+                </div>
+            </div>
+
+            <!-- EF Ölçeği Bilgilendirme Kartı -->
+            <div class="bg-radar-900/85 border border-slate-800 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h3 class="text-xs font-mono font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                        <i class="fa-solid fa-gauge-high text-red-400"></i> Geliştirilmiş Fujita (EF) Hortum Şiddet Ölçeği
+                    </h3>
+                    <span class="text-[11px] text-emerald-400 font-mono">🎄 Kış Fırtınası Rehberi</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    <div class="bg-radar-950 border border-emerald-500/30 rounded-xl p-2.5">
+                        <div class="flex items-center justify-between font-bold text-emerald-400 mb-1">
+                            <span>EF0 (Zayıf)</span>
+                            <span class="font-mono text-[10px]">105-137 km/s</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 leading-snug">Hafif çatı hasarı, ağaç dalları kırılır, seralar zarar görebilir.</p>
+                    </div>
+                    <div class="bg-radar-950 border border-amber-500/30 rounded-xl p-2.5">
+                        <div class="flex items-center justify-between font-bold text-amber-400 mb-1">
+                            <span>EF1 (Orta)</span>
+                            <span class="font-mono text-[10px]">138-178 km/s</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 leading-snug">Çatılar uçar, prefabrik yapılar devrilir, araçlar yoldan çıkar.</p>
+                    </div>
+                    <div class="bg-radar-950 border border-orange-500/40 rounded-xl p-2.5">
+                        <div class="flex items-center justify-between font-bold text-orange-400 mb-1">
+                            <span>EF2 (Güçlü)</span>
+                            <span class="font-mono text-[10px]">179-218 km/s</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 leading-snug">Müstakil evlerin çatıları tamamen sökülür, duvarlar yıkılabilir.</p>
+                    </div>
+                    <div class="bg-radar-950 border border-red-500/40 rounded-xl p-2.5">
+                        <div class="flex items-center justify-between font-bold text-red-400 mb-1">
+                            <span>EF3+ (Şiddetli)</span>
+                            <span class="font-mono text-[10px]">219+ km/s</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 leading-snug">Betonarme binalarda ağır yapısal yıkım, araçlar havalanır.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SAĞ KOLON (5 Birim): Şehir Detay Paneli (Geçmiş Hortumlar & Karton Tornado Araçları) -->
+        <section class="lg:col-span-5 flex flex-col bg-radar-900/95 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl min-h-[680px] lg:max-h-[920px]">
+            
+            <!-- Seçili Şehir Başlık Alanı -->
+            <div class="p-4 bg-gradient-to-r from-radar-950 via-[#0d1f2b] to-[#1a1216] border-b border-slate-800">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span id="panel-region-badge" class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded bg-red-500/15 text-red-300 border border-red-500/35">TÜM TÜRKİYE</span>
+                            <span id="panel-plate-code" class="text-xs font-mono text-amber-300">TR-81</span>
+                        </div>
+                        <h2 id="panel-city-name" class="text-xl sm:text-2xl font-black text-white mt-1">Türkiye Geneli Kayıtlar</h2>
+                        <p id="panel-city-desc" class="text-xs text-slate-400 mt-0.5">Haritadan bir şehir seçerek yağmur/kar risklerini, geçmiş hortum yıkımlarını ve karton takip araçlarını inceleyin.</p>
+                    </div>
+                </div>
+
+                <!-- ANA SEKMELER: Geçmiş Hortumlar vs. Tornado Araçları (Karton) -->
+                <div class="grid grid-cols-2 gap-2 mt-4 p-1 bg-radar-950 rounded-xl border border-slate-800">
+                    <button id="tab-tornadoes" onclick="switchTab('tornadoes')" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer bg-emerald-500 text-slate-950 shadow">
+                        <i class="fa-solid fa-tornado"></i>
+                        <span>Geçmiş Hortumlar</span>
+                        <span id="badge-tornado-count" class="px-1.5 py-0.2 text-[10px] font-mono rounded-full bg-slate-950/20">0</span>
+                    </button>
+                    <button id="tab-vehicles" onclick="switchTab('vehicles')" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:text-white hover:bg-radar-800">
+                        <i class="fa-solid fa-truck-pickup text-amber-400"></i>
+                        <span>Tornado Araçları</span>
+                        <span id="badge-vehicle-count" class="px-1.5 py-0.2 text-[10px] font-mono rounded-full bg-amber-500/20 text-amber-300">0</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- SEKME 1 İÇERİĞİ: Geçmiş Hortum (Tornado) Veritabanı -->
+            <div id="view-tornadoes" class="flex-1 flex flex-col overflow-hidden">
+                <!-- EF Gücü Filtre Çubuğu -->
+                <div class="px-4 py-2.5 bg-radar-950/60 border-b border-slate-800/80 flex items-center justify-between gap-2 overflow-x-auto">
+                    <span class="text-[11px] font-mono text-slate-400 shrink-0">EF Filtresi:</span>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="filterEF('ALL')" data-ef="ALL" class="ef-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-700 text-white cursor-pointer">Tümü</button>
+                        <button onclick="filterEF('EF0')" data-ef="EF0" class="ef-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-radar-800 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 cursor-pointer">EF0</button>
+                        <button onclick="filterEF('EF1')" data-ef="EF1" class="ef-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-radar-800 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 cursor-pointer">EF1</button>
+                        <button onclick="filterEF('EF2')" data-ef="EF2" class="ef-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-radar-800 text-orange-400 border border-orange-500/30 hover:bg-orange-500/20 cursor-pointer">EF2</button>
+                        <button onclick="filterEF('EF3')" data-ef="EF3" class="ef-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-radar-800 text-red-400 border border-red-500/30 hover:bg-red-500/20 cursor-pointer">EF3+</button>
+                    </div>
+                </div>
+
+                <!-- Hortum Kartları Listesi -->
+                <div id="tornado-list" class="flex-1 overflow-y-auto p-4 space-y-3">
+                    <!-- JS ile dinamik doldurulacak -->
+                </div>
+            </div>
+
+            <!-- SEKME 2 İÇERİĞİ: Kartondan Tornado Araçları (TIV / Dominator Vitrini) -->
+            <div id="view-vehicles" class="hidden flex-1 flex flex-col overflow-hidden">
+                <!-- Üst Bilgi & Hızlı Ekleme Banner -->
+                <div class="px-4 py-3 bg-gradient-to-r from-amber-500/15 to-red-500/10 border-b border-amber-500/25 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-lg cardboard-texture border border-amber-700 flex items-center justify-center text-slate-950 font-bold shadow">
+                            <i class="fa-solid fa-box-open"></i>
+                        </div>
+                        <div>
+                            <h4 class="text-xs font-bold text-amber-300">El Yapımı Karton Zırhlı Filo 🎄</h4>
+                            <p class="text-[11px] text-slate-400">Oluklu mukavva, koli bandı ve yılbaşı ışıklarıyla güçlendirildi!</p>
+                        </div>
+                    </div>
+                    <button onclick="openAddVehicleModal()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition shrink-0 cursor-pointer">
+                        + Araç Ekle
+                    </button>
+                </div>
+
+                <!-- Karton Araçlar Listesi -->
+                <div id="vehicle-list" class="flex-1 overflow-y-auto p-4 space-y-4">
+                    <!-- JS ile dinamik doldurulacak -->
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- EN ALT BÖLÜM: KİM YAPTI? (CREDITS / DEVELOPER FOOTER) -->
+    <footer class="mt-8 border-t border-red-500/25 bg-gradient-to-b from-radar-950 via-[#07131c] to-[#03070b] relative z-20">
+        <div class="w-full h-1 candy-cane-bar opacity-80"></div>
+        <div class="max-w-7xl mx-auto px-4 py-10">
+            <div class="bg-radar-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+                <!-- Dekoratif Yılbaşı Arka Plan Işıkları -->
+                <div class="absolute -top-16 -right-16 w-48 h-48 bg-red-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="absolute -bottom-16 -left-16 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+                <div class="flex flex-col md:flex-row items-center justify-between gap-6 relative z-10">
+                    <!-- Sol: Proje & Yılbaşı Mesajı -->
+                    <div class="text-center md:text-left">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/15 border border-red-500/35 text-red-300 text-xs font-mono font-bold mb-2">
+                            <span>🎄</span>
+                            <span>KİM YAPTI? / DEVELOPER CREDITS</span>
+                            <span>❄️</span>
+                        </div>
+                        <h3 class="text-xl sm:text-2xl font-black text-white tracking-tight">
+                            TR-STORM XMAS RADAR
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1 max-w-md">
+                            Türkiye'deki fırtına avcıları (Storm Chasers), hortum araştırmacıları ve karton TIV/Dominator tasarımcıları için özel olarak geliştirilmiştir. Mutlu Yıllar!
+                        </p>
+                    </div>
+
+                    <!-- Sağ: Yapımcı & Discord Kartları -->
+                    <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+                        <!-- Yapımcı Kartı: wolffitss -->
+                        <div class="w-full sm:w-auto flex items-center gap-3.5 bg-radar-950 border border-amber-500/40 rounded-2xl px-5 py-3.5 shadow-lg shadow-amber-500/5">
+                            <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-red-500 to-amber-500 flex items-center justify-center text-white font-black text-lg shadow">
+                                <i class="fa-solid fa-crown"></i>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-mono uppercase tracking-wider text-amber-400">Geliştirici & Kurucu</div>
+                                <div class="text-base font-black text-white tracking-wide">wolffitss</div>
+                            </div>
+                        </div>
+
+                        <!-- Discord Kartı: sazyreal (Tıklayınca Kopyalar) -->
+                        <button onclick="copyDiscordUsername()" class="w-full sm:w-auto flex items-center gap-3.5 bg-[#5865F2]/15 hover:bg-[#5865F2]/25 border border-[#5865F2]/50 rounded-2xl px-5 py-3.5 transition cursor-pointer group text-left shadow-lg shadow-[#5865F2]/10" title="Discord kullanıcı adını kopyalamak için tıkla">
+                            <div class="w-11 h-11 rounded-xl bg-[#5865F2] flex items-center justify-center text-white text-xl shadow group-hover:scale-105 transition">
+                                <i class="fa-brands fa-discord"></i>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-mono uppercase tracking-wider text-indigo-300 flex items-center gap-1.5">
+                                    <span>Discord İletişim</span>
+                                    <i class="fa-regular fa-copy text-[10px] opacity-75 group-hover:opacity-100"></i>
+                                </div>
+                                <div class="text-base font-black text-white tracking-wide">sazyreal</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="mt-6 pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
+                    <span>© 2026 TR-STORM RADAR • Tüm Hakları Saklıdır</span>
+                    <span class="text-slate-400">Made with ❄️ & 🌪️ by <strong class="text-amber-400">wolffitss</strong> • Discord: <strong class="text-indigo-400">sazyreal</strong></span>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- MODAL: Yeni Karton Tornado Aracı Ekleme Formu -->
+    <div id="add-vehicle-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-radar-900 border border-slate-700 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
+            <div class="px-5 py-4 bg-radar-950 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-red-500/20 border border-red-500/40 text-red-400 flex items-center justify-center">
+                        <i class="fa-solid fa-hammer"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-base font-extrabold text-white">Karton Tornado Aracı Kaydet 🎄</h3>
+                        <p class="text-xs text-slate-400">Kendi karton TIV / Dominator tasarımını şehrinin filosuna ekle</p>
+                    </div>
+                </div>
+                <button onclick="closeAddVehicleModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="vehicle-form" onsubmit="handleAddVehicle(event)" class="p-5 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Araç Adı *</label>
+                        <input type="text" id="v-name" required placeholder="Örn: Karton TIV-3 Kış Zırhlısı" class="w-full bg-radar-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Yapımcısı (Storm Chaser) *</label>
+                        <input type="text" id="v-builder" required placeholder="Örn: wolffitss" class="w-full bg-radar-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Bulunduğu Şehir *</label>
+                        <select id="v-city" required class="w-full bg-radar-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none">
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Karton Zırh Dayanıklılığı *</label>
+                        <select id="v-ef" required class="w-full bg-radar-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none">
+                            <option value="EF1">EF1 - Tek Kat Oluklu Mukavva</option>
+                            <option value="EF2" selected>EF2 - Çift Kat Zırh + Koli Bandı</option>
+                            <option value="EF3">EF3 - 3 Katlı Sanayi Kartonu + Kar Paleti</option>
+                            <option value="EF4">EF4 - Efsanevi Yılbaşı Süper Mukavva TIV</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Karton Şasi Tipi (Görsel Model)</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="v-chassis" value="tiv" checked class="peer sr-only">
+                            <div class="p-2.5 rounded-xl bg-radar-950 border border-slate-700 peer-checked:border-amber-500 peer-checked:bg-amber-500/10 text-center transition">
+                                <div class="text-xs font-bold text-white">TIV-2 Kama</div>
+                                <div class="text-[10px] text-slate-400">Eğimli Zırh</div>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="v-chassis" value="dominator" class="peer sr-only">
+                            <div class="p-2.5 rounded-xl bg-radar-950 border border-slate-700 peer-checked:border-amber-500 peer-checked:bg-amber-500/10 text-center transition">
+                                <div class="text-xs font-bold text-white">Dominator</div>
+                                <div class="text-[10px] text-slate-400">Aerodinamik</div>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="v-chassis" value="scout" class="peer sr-only">
+                            <div class="p-2.5 rounded-xl bg-radar-950 border border-slate-700 peer-checked:border-amber-500 peer-checked:bg-amber-500/10 text-center transition">
+                                <div class="text-xs font-bold text-white">Radar Pikap</div>
+                                <div class="text-[10px] text-slate-400">Çanak Antenli</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Teknik Özellikler & Karton Modifikasyonlar *</label>
+                    <textarea id="v-specs" rows="2" required placeholder="Örn: Sıcak silikonla güçlendirilmiş ön kar küreme bıçağı, yılbaşı LED çakarları, pipetten anamometre..." class="w-full bg-radar-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+                    <button type="button" onclick="closeAddVehicleModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition cursor-pointer">İptal</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-red-600 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white shadow-lg transition cursor-pointer">
+                        <i class="fa-solid fa-check mr-1"></i> Filoya Ekle
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. GENİŞLETİLMİŞ TÜRKİYE ŞEHİRLERİ & HAVA/RİSK VERİTABANI
+        // ==========================================
+        const CITIES_DATA = [
+            {
+                id: 'antalya', name: 'Antalya', plate: '07', region: 'Akdeniz Bölgesi',
+                x: 315, y: 332,
+                tornadoRisk: 'ÇOK YÜKSEK (%86)', cape: '2,450 J/kg',
+                rainRisk: '%92 (48 mm/sa)', rainNote: 'Kuvvetli Sağanak & Su Baskını',
+                snowRisk: '%15 (Toroslar 25 cm)', snowNote: 'Kıyıda Yağmur, Yaylada Kar',
+                wind: '96 km/s (Güney)', temp: '11°C / Hissedilen 8°C',
+                hail: '3.2 cm İri Dolu', lightning: '64 Çakım / Dk',
+                riskLevel: 'high',
+                hourly: [
+                    { time: '15:00', icon: '🌧️', rain: '85%', snow: '0%', temp: '12°' },
+                    { time: '18:00', icon: '⛈️', rain: '95%', snow: '0%', temp: '11°' },
+                    { time: '21:00', icon: '🌪️', rain: '90%', snow: '5%', temp: '10°' },
+                    { time: '00:00', icon: '⛈️', rain: '80%', snow: '10%', temp: '9°' },
+                    { time: '03:00', icon: '🌧️', rain: '65%', snow: '15%', temp: '8°' },
+                    { time: '06:00', icon: '⛅', rain: '30%', snow: '10%', temp: '9°' }
+                ],
+                desc: 'Türkiye’nin hortum başkenti. Kış aylarında ılık Akdeniz suyu ile soğuk cephelerin çarpışması şiddetli sağanak ve süperhücre üretir.'
+            },
+            {
+                id: 'adana', name: 'Adana', plate: '01', region: 'Akdeniz Bölgesi',
+                x: 538, y: 315,
+                tornadoRisk: 'YÜKSEK (%78)', cape: '2,180 J/kg',
+                rainRisk: '%88 (39 mm/sa)', rainNote: 'Çukurova Sel Uyarısı',
+                snowRisk: '%20 (Aladağlar 35 cm)', snowNote: 'Merkezde Yağmur, Kuzeyde Kar',
+                wind: '88 km/s (GGB)', temp: '10°C / Hissedilen 7°C',
+                hail: '2.8 cm Dolu Riski', lightning: '51 Çakım / Dk',
+                riskLevel: 'high',
+                hourly: [
+                    { time: '15:00', icon: '🌧️', rain: '75%', snow: '0%', temp: '11°' },
+                    { time: '18:00', icon: '⛈️', rain: '90%', snow: '0%', temp: '10°' },
+                    { time: '21:00', icon: '🌪️', rain: '85%', snow: '5%', temp: '9°' },
+                    { time: '00:00', icon: '🌧️', rain: '70%', snow: '10%', temp: '8°' },
+                    { time: '03:00', icon: '🌧️', rain: '55%', snow: '15%', temp: '7°' },
+                    { time: '06:00', icon: '☁️', rain: '35%', snow: '10%', temp: '8°' }
+                ],
+                desc: 'Çukurova düzlüğü ve İskenderun Körfezi nem akışı sayesinde kış ve bahar fırtınalarında yoğun yağış ve hortum riski taşır.'
+            },
+            {
+                id: 'mersin', name: 'Mersin', plate: '33', region: 'Akdeniz Bölgesi',
+                x: 472, y: 325,
+                tornadoRisk: 'YÜKSEK (%73)', cape: '1,960 J/kg',
+                rainRisk: '%84 (32 mm/sa)', rainNote: 'Kıyı Şeridi Sağanak',
+                snowRisk: '%25 (Mut/Sertavul 30 cm)', snowNote: 'Geçitlerde Tipi & Buzlanma',
+                wind: '82 km/s (Güney)', temp: '11°C / Hissedilen 8°C',
+                hail: '2.2 cm Dolu Riski', lightning: '39 Çakım / Dk',
+                riskLevel: 'high',
+                hourly: [
+                    { time: '15:00', icon: '🌧️', rain: '80%', snow: '0%', temp: '12°' },
+                    { time: '18:00', icon: '⛈️', rain: '88%', snow: '5%', temp: '11°' },
+                    { time: '21:00', icon: '🌧️', rain: '82%', snow: '10%', temp: '10°' },
+                    { time: '00:00', icon: '🌧️', rain: '60%', snow: '15%', temp: '9°' },
+                    { time: '03:00', icon: '⛅', rain: '40%', snow: '20%', temp: '8°' },
+                    { time: '06:00', icon: '⛅', rain: '25%', snow: '15%', temp: '9°' }
+                ],
+                desc: 'Kıyı şeridinde su hortumlarının (waterspout) karaya çıktığı, yüksek kesimlerinde ise yoğun kar ve tipi görülen kritik istasyon.'
+            },
+            {
+                id: 'izmir', name: 'İzmir', plate: '35', region: 'Ege Bölgesi',
+                x: 138, y: 255,
+                tornadoRisk: 'ORTA-YÜKSEK (%65)', cape: '1,680 J/kg',
+                rainRisk: '%86 (36 mm/sa)', rainNote: 'Kıyı Ege Gök Gürültülü Sağanak',
+                snowRisk: '%30 (Bozdağ 22 cm)', snowNote: 'Spil ve Bozdağ Kar Yağışlı',
+                wind: '85 km/s (Lodos)', temp: '8°C / Hissedilen 4°C',
+                hail: '2.0 cm Dolu Riski', lightning: '44 Çakım / Dk',
+                riskLevel: 'medium',
+                hourly: [
+                    { time: '15:00', icon: '⛈️', rain: '88%', snow: '5%', temp: '9°' },
+                    { time: '18:00', icon: '🌧️', rain: '82%', snow: '10%', temp: '8°' },
+                    { time: '21:00', icon: '🌧️', rain: '70%', snow: '15%', temp: '7°' },
+                    { time: '00:00', icon: '🌨️', rain: '50%', snow: '25%', temp: '5°' },
+                    { time: '03:00', icon: '☁️', rain: '35%', snow: '30%', temp: '4°' },
+                    { time: '06:00', icon: '⛅', rain: '20%', snow: '20%', temp: '5°' }
+                ],
+                desc: 'Ege Denizi üzerinden gelen sert Lodos fırtınaları ve soğuk cephe hatları Çeşme-Urla hattında hortum ve sağanak tetikler.'
+            },
+            {
+                id: 'mugla', name: 'Muğla', plate: '48', region: 'Ege Bölgesi',
+                x: 185, y: 325,
+                tornadoRisk: 'YÜKSEK (%70)', cape: '1,820 J/kg',
+                rainRisk: '%90 (44 mm/sa)', rainNote: 'Aşırı Yağış & Dere Taşkını',
+                snowRisk: '%35 (Saklıkent 28 cm)', snowNote: 'İç Kesimlerde Karla Karışık',
+                wind: '89 km/s (Güney)', temp: '9°C / Hissedilen 5°C',
+                hail: '2.4 cm Dolu Riski', lightning: '48 Çakım / Dk',
+                riskLevel: 'high',
+                hourly: [
+                    { time: '15:00', icon: '⛈️', rain: '92%', snow: '5%', temp: '10°' },
+                    { time: '18:00', icon: '🌪️', rain: '90%', snow: '10%', temp: '9°' },
+                    { time: '21:00', icon: '🌧️', rain: '78%', snow: '15%', temp: '8°' },
+                    { time: '00:00', icon: '🌧️', rain: '65%', snow: '25%', temp: '6°' },
+                    { time: '03:00', icon: '🌨️', rain: '45%', snow: '35%', temp: '5°' },
+                    { time: '06:00', icon: '⛅', rain: '25%', snow: '20%', temp: '6°' }
+                ],
+                desc: 'Fethiye, Bodrum ve Marmaris kıyılarında Türkiye’nin en yüksek kış yağış miktarları ve deniz hortumları kaydedilir.'
+            },
+            {
+                id: 'istanbul', name: 'İstanbul', plate: '34', region: 'Marmara Bölgesi',
+                x: 195, y: 105,
+                tornadoRisk: 'ORTA (%51)', cape: '1,340 J/kg',
+                rainRisk: '%78 (22 mm/sa)', rainNote: 'Boğaz Hattı Sağanak',
+                snowRisk: '%74 (16 cm Kar)', snowNote: 'Karadeniz Etkili (DEK) Kar!',
+                wind: '79 km/s (Poyraz)', temp: '1°C / Hissedilen -4°C',
+                hail: '1.5 cm Graupel/Dolu', lightning: '22 Çakım / Dk',
+                riskLevel: 'medium',
+                hourly: [
+                    { time: '15:00', icon: '🌧️', rain: '80%', snow: '30%', temp: '4°' },
+                    { time: '18:00', icon: '🌨️', rain: '65%', snow: '55%', temp: '2°' },
+                    { time: '21:00', icon: '❄️', rain: '40%', snow: '75%', temp: '1°' },
+                    { time: '00:00', icon: '❄️', rain: '20%', snow: '85%', temp: '0°' },
+                    { time: '03:00', icon: '❄️', rain: '15%', snow: '80%', temp: '-1°' },
+                    { time: '06:00', icon: '🌨️', rain: '25%', snow: '65%', temp: '0°' }
+                ],
+                desc: 'Karadeniz üzerinden gelen deniz etkili kar (DEK) bantları ve ani sıcaklık düşüşleriyle kış fırtınası ve hortum üretir.'
+            },
+            {
+                id: 'bursa', name: 'Bursa', plate: '16', region: 'Marmara Bölgesi',
+                x: 215, y: 145,
+                tornadoRisk: 'ORTA (%46)', cape: '1,210 J/kg',
+                rainRisk: '%72 (19 mm/sa)', rainNote: 'Ovada Yağmur & Sis',
+                snowRisk: '%86 (Uludağ 55 cm)', snowNote: 'Yoğun Kar & Tipi Uyarısı',
+                wind: '74 km/s (Kuzeydoğu)', temp: '0°C / Hissedilen -5°C',
+                hail: '1.2 cm Dolu', lightning: '16 Çakım / Dk',
+                riskLevel: 'medium',
+                hourly: [
+                    { time: '15:00', icon: '🌧️', rain: '75%', snow: '45%', temp: '3°' },
+                    { time: '18:00', icon: '🌨️', rain: '55%', snow: '70%', temp: '1°' },
+                    { time: '21:00', icon: '❄️', rain: '25%', snow: '88%', temp: '0°' },
+                    { time: '00:00', icon: '❄️', rain: '10%', snow: '92%', temp: '-2°' },
+                    { time: '03:00', icon: '❄️', rain: '10%', snow: '85%', temp: '-3°' },
+                    { time: '06:00', icon: '🌨️', rain: '20%', snow: '75%', temp: '-2°' }
+                ],
+                desc: 'Uludağ orografik yükseltisi sayesinde yoğun kar birikimi ve Marmara kıyılarında sert fırtına hamleleri görülür.'
+            },
+            {
+                id: 'ankara', name: 'Ankara', plate: '06', region: 'İç Anadolu Bölgesi',
+                x: 385, y: 175,
+                tornadoRisk: 'ORTA (%54)', cape: '1,480 J/kg',
+                rainRisk: '%62 (14 mm/sa)', rainNote: 'Karla Karışık Yağmur',
+                snowRisk: '%84 (21 cm Kar)', snowNote: 'Tipi & Gece Şiddetli Buzlanma',
+                wind: '76 km/s (Kuzeybatı)', temp: '-2°C / Hissedilen -7°C',
+                hail: '1.5 cm Dolu', lightning: '18 Çakım / Dk',
+                riskLevel: 'medium',
+                hourly: [
+                    { time: '15:00', icon: '🌨️', rain: '65%', snow: '55%', temp: '1°' },
+                    { time: '18:00', icon: '❄️', rain: '35%', snow: '80%', temp: '-1°' },
+                    { time: '21:00', icon: '❄️', rain: '15%', snow: '90%', temp: '-2°' },
+                    { time: '00:00', icon: '❄️', rain: '10%', snow: '88%', temp: '-4°' },
+                    { time: '03:00', icon: '☁️', rain: '5%', snow: '60%', temp: '-5°' },
+                    { time: '06:00', icon: '❄️', rain: '10%', snow: '70%', temp: '-5°' }
+                ],
+                desc: 'İç Anadolu soğuk hava dalgalarında yoğun kar yağışı, bahar aylarında ise açık arazide landspout hortumları gözlemlenir.'
+            },
+            {
+                id: 'konya', name: 'Konya', plate: '42', region: 'İç Anadolu Bölgesi',
+                x: 410, y: 265,
+                tornadoRisk: 'ORTA-YÜKSEK (%64)', cape: '1,710 J/kg',
+                rainRisk: '%68 (18 mm/sa)', rainNote: 'Cephesel Yağış Geçişi',
+                snowRisk: '%82 (24 cm Kar)', snowNote: 'Ovada Tipi & Görüş Düşüklüğü',
+                wind: '85 km/s (Güneybatı)', temp: '-1°C / Hissedilen -6°C',
+                hail: '2.1 cm Dolu', lightning: '27 Çakım / Dk',
+                riskLevel: 'medium',
+                hourly: [
+                    { time: '15:00', icon: '🌧️', rain: '70%', snow: '40%', temp: '2°' },
+                    { time: '18:00', icon: '🌨️', rain: '50%', snow: '72%', temp: '0°' },
+                    { time: '21:00', icon: '❄️', rain: '20%', snow: '86%', temp: '-1°' },
+                    { time: '00:00', icon: '❄️', rain: '10%', snow: '84%', temp: '-3°' },
+                    { time: '03:00', icon: '❄️', rain: '10%', snow: '75%', temp: '-4°' },
+                    { time: '06:00', icon: '☁️', rain: '15%', snow: '50%', temp: '-4°' }
+                ],
+                desc: 'Geniş step coğrafyası sayesinde hem kış tipisi hem de bahar süperhücreleri için Türkiye’nin en iyi takip (chasing) alanı.'
+            },
+            {
+                id: 'kayseri', name: 'Kayseri', plate: '38', region: 'İç Anadolu Bölgesi',
+                x: 530, y: 225,
+                tornadoRisk: 'ORTA (%53)', cape: '1,510 J/kg',
+                rainRisk: '%60 (15 mm/sa)', rainNote: 'Alçak Kesimlerde Yağmur',
+                snowRisk: '%91 (Erciyes 48 cm)', snowNote: 'Yoğun Kar Yağışı & Tipi!',
+                wind: '78 km/s (Güney)', temp: '-3°C / Hissedilen -8°C',
+                hail: '1.8 cm Dolu', lightning: '21 Çakım / Dk',
+                riskLevel: 'medium',
+                hourly: [
+                    { time: '15:00', icon: '🌨️', rain: '60%', snow: '65%', temp: '0°' },
+                    { time: '18:00', icon: '❄️', rain: '25%', snow: '88%', temp: '-2°' },
+                    { time: '21:00', icon: '❄️', rain: '10%', snow: '95%', temp: '-3°' },
+                    { time: '00:00', icon: '❄️', rain: '5%', snow: '92%', temp: '-5°' },
+                    { time: '03:00', icon: '❄️', rain: '5%', snow: '85%', temp: '-6°' },
+                    { time: '06:00', icon: '🌨️', rain: '10%', snow: '70%', temp: '-6°' }
+                ],
+                desc: 'Erciyes Dağı çevresindeki yoğun kar fırtınaları ve Develi Ovası rüzgar yakınsama hattındaki kara hortumlarıyla öne çıkar.'
+            },
+            {
+                id: 'samsun', name: 'Samsun', plate: '55', region: 'Karadeniz Bölgesi',
+                x: 565, y: 105,
+                tornadoRisk: 'ORTA (%50)', cape: '1,420 J/kg',
+                rainRisk: '%85 (29 mm/sa)', rainNote: 'Kıyıda Kuvvetli Sağanak',
+                snowRisk: '%72 (19 cm Kar)', snowNote: 'İç Kesimlerde Yoğun Kar',
+                wind: '73 km/s (Karayel)', temp: '3°C / Hissedilen -2°C',
+                hail: '1.6 cm Dolu', lightning: '25 Çakım / Dk',
+                riskLevel: 'medium',
+                hourly: [
+                    { time: '15:00', icon: '🌧️', rain: '85%', snow: '25%', temp: '5°' },
+                    { time: '18:00', icon: '🌧️', rain: '80%', snow: '45%', temp: '3°' },
+                    { time: '21:00', icon: '🌨️', rain: '55%', snow: '70%', temp: '2°' },
+                    { time: '00:00', icon: '❄️', rain: '30%', snow: '78%', temp: '1°' },
+                    { time: '03:00', icon: '❄️', rain: '25%', snow: '75%', temp: '0°' },
+                    { time: '06:00', icon: '🌨️', rain: '40%', snow: '60%', temp: '1°' }
+                ],
+                desc: 'Karadeniz üzerindeki konvektif bantlar Bafra ve Çarşamba ovalarında hem su hortumu hem şiddetli yağış bırakır.'
+            },
+            {
+                id: 'trabzon', name: 'Trabzon', plate: '61', region: 'Karadeniz Bölgesi',
+                x: 725, y: 112,
+                tornadoRisk: 'ORTA-YÜKSEK (%59)', cape: '1,590 J/kg',
+                rainRisk: '%89 (38 mm/sa)', rainNote: 'Heyelan & Sel Riski',
+                snowRisk: '%80 (Zigana 42 cm)', snowNote: 'Yaylalarda Yoğun Kar & Çığ',
+                wind: '79 km/s (Kuzeybatı)', temp: '4°C / Hissedilen -1°C',
+                hail: '1.9 cm Dolu', lightning: '33 Çakım / Dk',
+                riskLevel: 'medium',
+                hourly: [
+                    { time: '15:00', icon: '⛈️', rain: '90%', snow: '20%', temp: '6°' },
+                    { time: '18:00', icon: '🌧️', rain: '88%', snow: '35%', temp: '4°' },
+                    { time: '21:00', icon: '🌨️', rain: '65%', snow: '65%', temp: '3°' },
+                    { time: '00:00', icon: '❄️', rain: '40%', snow: '82%', temp: '1°' },
+                    { time: '03:00', icon: '❄️', rain: '35%', snow: '80%', temp: '1°' },
+                    { time: '06:00', icon: '🌧️', rain: '55%', snow: '60%', temp: '2°' }
+                ],
+                desc: 'Doğu Karadeniz’de kıyı şeridinde çoklu su hortumları, Zigana ve yüksek yaylalarda ise metrelerce kar birikimi oluşur.'
+            },
+            {
+                id: 'erzurum', name: 'Erzurum', plate: '25', region: 'Doğu Anadolu Bölgesi',
+                x: 795, y: 165,
+                tornadoRisk: 'DÜŞÜK (%24)', cape: '640 J/kg',
+                rainRisk: '%20 (4 mm/sa)', rainNote: 'Yağış Doğrudan Kar Şeklinde',
+                snowRisk: '%96 (45 cm Kar)', snowNote: 'Aşırı Tipi, Don & Kar Fırtınası!',
+                wind: '81 km/s (Poyraz)', temp: '-9°C / Hissedilen -16°C',
+                hail: '0.5 cm Buz Peleti', lightning: '8 Çakım / Dk',
+                riskLevel: 'medium',
+                hourly: [
+                    { time: '15:00', icon: '❄️', rain: '10%', snow: '95%', temp: '-7°' },
+                    { time: '18:00', icon: '❄️', rain: '5%', snow: '98%', temp: '-9°' },
+                    { time: '21:00', icon: '❄️', rain: '0%', snow: '96%', temp: '-11°' },
+                    { time: '00:00', icon: '❄️', rain: '0%', snow: '94%', temp: '-13°' },
+                    { time: '03:00', icon: '🌨️', rain: '0%', snow: '85%', temp: '-14°' },
+                    { time: '06:00', icon: '❄️', rain: '0%', snow: '90%', temp: '-14°' }
+                ],
+                desc: 'Palandöken ve Doğu Anadolu platosunda kışın ekstrem kar fırtınaları (blizzard) ve şiddetli tipi olaylarının merkezidir.'
+            },
+            {
+                id: 'diyarbakir', name: 'Diyarbakır', plate: '21', region: 'Güneydoğu Anadolu',
+                x: 775, y: 265,
+                tornadoRisk: 'ORTA (%44)', cape: '1,290 J/kg',
+                rainRisk: '%81 (27 mm/sa)', rainNote: 'Kuvvetli Sağanak Yağış',
+                snowRisk: '%58 (12 cm Kar)', snowNote: 'Kuzey İlçelerde Kar & Tipi',
+                wind: '72 km/s (Güneydoğu)', temp: '2°C / Hissedilen -2°C',
+                hail: '1.7 cm Dolu', lightning: '24 Çakım / Dk',
+                riskLevel: 'medium',
+                hourly: [
+                    { time: '15:00', icon: '🌧️', rain: '82%', snow: '15%', temp: '5°' },
+                    { time: '18:00', icon: '🌧️', rain: '85%', snow: '30%', temp: '3°' },
+                    { time: '21:00', icon: '🌨️', rain: '60%', snow: '55%', temp: '1°' },
+                    { time: '00:00', icon: '❄️', rain: '35%', snow: '65%', temp: '0°' },
+                    { time: '03:00', icon: '🌨️', rain: '30%', snow: '60%', temp: '-1°' },
+                    { time: '06:00', icon: '☁️', rain: '25%', snow: '40%', temp: '0°' }
+                ],
+                desc: 'Mezopotamya kuzeyinde cephesel yağış sistemleri kışın yoğun yağmur ve kar, baharda ise konvektif fırtına hatları oluşturur.'
+            }
+        ];
+
+        // Geçmiş Hortum Kayıtları Veritabanı
+        const TORNADO_RECORDS = [
+            {
+                id: 't13', cityId: 'antalya', cityName: 'Antalya', district: 'Manavgat / Side',
+                date: '12 Aralık 2023', ef: 'EF3', windSpeed: '225 km/s', destroyedHomes: true,
+                damageTitle: 'EVET - Ağır Yıkım! 9 Ev Yıkıldı, 22 Ev Ağır Hasarlı',
+                damageDetail: 'Kış süperhücresiyle oluşan EF3 şiddetindeki hortum; 9 müstakil evi tamamen yıktı, beton direkleri kırdı, araçları 40 metre sürükledi.',
+                summary: 'Aralık ayında Akdeniz’de kaydedilen en şiddetli kış hortumlarından biri.'
+            },
+            {
+                id: 't1', cityId: 'antalya', cityName: 'Antalya', district: 'Kumluca / Finike',
+                date: '26 Ocak 2019', ef: 'EF2', windSpeed: '195 km/s', destroyedHomes: true,
+                damageTitle: 'EVET - Çok Sayıda Ev ve Sera Yıkıldı',
+                damageDetail: '14 müstakil evin çatısı tamamen uçtu, 3 betonarme yapının duvarları yıkıldı, 450 dönüm sera yerle bir oldu.',
+                summary: 'Denizden karaya çıkan güçlü süperhücre hortumu 8 km boyunca ağır yapısal hasar bıraktı.'
+            },
+            {
+                id: 't3', cityId: 'izmir', cityName: 'İzmir', district: 'Çeşme / Alaçatı',
+                date: '11 Şubat 2021', ef: 'EF2', windSpeed: '188 km/s', destroyedHomes: true,
+                damageTitle: 'EVET - 6 Taş Ev Ağır Hasarlı, Vinç Devrildi',
+                damageDetail: '6 evin çatısı ve üst kat duvarları yıkıldı, şantiye vinci devrildi, 12 araç üst üste savruldu.',
+                summary: 'Ege Denizi’nden gelen şiddetli soğuk cephe hattında oluşan mezosiklon Alaçatı merkezinden geçti.'
+            },
+            {
+                id: 't4', cityId: 'adana', cityName: 'Adana', district: 'Karataş / Tuzla',
+                date: '19 Mart 2023', ef: 'EF1', windSpeed: '160 km/s', destroyedHomes: true,
+                damageTitle: 'EVET - 5 Kerpiç/Prefabrik Ev Yıkıldı',
+                damageDetail: '5 prefabrik ve tek katlı ev yıkıldı, 20’den fazla ahırın çatısı uçtu.',
+                summary: 'Çukurova’da gelişen süperhücrenin tabanında belirgin huni bulutu 18 dakika yere temas etti.'
+            },
+            {
+                id: 't5', cityId: 'mersin', cityName: 'Mersin', district: 'Erdemli / Tömük',
+                date: '05 Aralık 2021', ef: 'EF1', windSpeed: '148 km/s', destroyedHomes: false,
+                damageTitle: 'HAYIR - Ev Yıkılmadı (Sera ve Bahçe Hasarı)',
+                damageDetail: 'Yerleşim yerindeki evlerde yapısal yıkım olmadı ancak 120 dönüm muz serası zarar gördü.',
+                summary: 'Aralık ayı kış fırtınasında kıyıya paralel ilerleyen hortum tarım arazilerinde etkili oldu.'
+            },
+            {
+                id: 't6', cityId: 'mugla', cityName: 'Muğla', district: 'Fethiye / Göcek',
+                date: '22 Ocak 2024', ef: 'EF1', windSpeed: '155 km/s', destroyedHomes: true,
+                damageTitle: 'EVET - 2 Tekne Karaya Savruldu, 3 Çatı Yıkıldı',
+                damageDetail: 'Marina çevresindeki 3 ahşap çatılı ev ağır hasar aldı, tekneler kıyı duvarlarına çarptı.',
+                summary: 'Körfez içinde oluşan ikiz hortumlardan biri karaya çıkarak sahil işletmelerini vurdu.'
+            },
+            {
+                id: 't7', cityId: 'konya', cityName: 'Konya', district: 'Karatay / Obruk Platosu',
+                date: '16 Mayıs 2023', ef: 'EF1', windSpeed: '145 km/s', destroyedHomes: false,
+                damageTitle: 'HAYIR - Açık Arazide İlerledi (2 Depo Hasarlı)',
+                damageDetail: 'Konut yıkımı yaşanmadı; kırsaldaki 2 tarım deposunun sac çatısı uçtu.',
+                summary: 'Fırtına avcıları tarafından net şekilde görüntülenen klasik İç Anadolu landspout vakası.'
+            },
+            {
+                id: 't8', cityId: 'ankara', cityName: 'Ankara', district: 'Çubuk / Esenboğa Hattı',
+                date: '11 Haziran 2022', ef: 'EF0', windSpeed: '122 km/s', destroyedHomes: false,
+                damageTitle: 'HAYIR - Ev Yıkılmadı (Hafif Çatı & Ağaç Hasarı)',
+                damageDetail: 'Binalarda yıkım yok; kiremitler uçtu ve elektrik hatları koptu.',
+                summary: 'Konveksiyon sırasında oluşan kısa ömürlü ama görsel olarak çok net hortum.'
+            },
+            {
+                id: 't9', cityId: 'kayseri', cityName: 'Kayseri', district: 'Develi Ovası / İncesu',
+                date: '28 Mayıs 2024', ef: 'EF1', windSpeed: '140 km/s', destroyedHomes: false,
+                damageTitle: 'HAYIR - Konut Yıkımı Yok (2 Ağıl Çatısı Uçtu)',
+                damageDetail: 'Şehir merkezine ulaşmadan ovada sönümlendi. Kırsalda 2 besicilik ağılının çatısı söküldü.',
+                summary: 'Erciyes Dağı rüzgar yakınsama hattında oluşan toz kaldıran belirgin kara hortumu.'
+            },
+            {
+                id: 't10', cityId: 'istanbul', cityName: 'İstanbul', district: 'Çatalca / Büyükçekmece',
+                date: '23 Haziran 2020', ef: 'EF1', windSpeed: '150 km/s', destroyedHomes: true,
+                damageTitle: 'EVET - 3 Müstakil Evin Çatısı Uçtu, TIR Devrildi',
+                damageDetail: '3 evin çatısı yıkıldı, seyir halindeki bir TIR yan yattı.',
+                summary: 'Karadeniz’den Marmara’ya sarkan süperhücre hattı batı ilçelerinde yerel hortum üretti.'
+            },
+            {
+                id: 't14', cityId: 'bursa', cityName: 'Bursa', district: 'Mudanya / Gemlik Körfezi',
+                date: '14 Aralık 2022', ef: 'EF1', windSpeed: '144 km/s', destroyedHomes: false,
+                damageTitle: 'HAYIR - Ev Yıkılmadı (Sahil İskelesi Hasarlı)',
+                damageDetail: 'Kıyıdaki balıkçı tekneleri ve 2 ahşap iskele zarar gördü, binalarda yıkım olmadı.',
+                summary: 'Kış fırtınası sırasında Marmara Denizi’nden kıyıya vuran güçlü su hortumu.'
+            },
+            {
+                id: 't11', cityId: 'samsun', cityName: 'Samsun', district: 'Bafra Ovası',
+                date: '09 Eylül 2022', ef: 'EF0', windSpeed: '118 km/s', destroyedHomes: false,
+                damageTitle: 'HAYIR - Ev Yıkılmadı (Tarım Alanı Etkilendi)',
+                damageDetail: 'Denizden karaya çıkıp 1 km ilerledikten sonra gücünü kaybetti.',
+                summary: 'Karadeniz’de sık görülen su hortumlarının kıyıya temas ettiği tipik örnek.'
+            },
+            {
+                id: 't12', cityId: 'trabzon', cityName: 'Trabzon', district: 'Akçaabat / Yomra Açıkları',
+                date: '18 Ağustos 2023', ef: 'EF1', windSpeed: '142 km/s', destroyedHomes: false,
+                damageTitle: 'HAYIR - Kıyı Duvarında Sönümlendi',
+                damageDetail: 'Konutlarda yıkım olmadı; sahildeki 2 balıkçı kulübesinin çatısı uçtu.',
+                summary: 'Aynı anda deniz üzerinde 3 farklı hortumun oluştuğu Karadeniz fırtına günü.'
+            },
+            {
+                id: 't15', cityId: 'erzurum', cityName: 'Erzurum', district: 'Pasinler Ovası (Kar Tipisi)',
+                date: '19 Ocak 2023', ef: 'EF0', windSpeed: '115 km/s', destroyedHomes: false,
+                damageTitle: 'HAYIR - Kar Hortumu (Snownado) Kaydı',
+                damageDetail: 'Nadir görülen kış kar hortumu (snownado); 1 ahırın sac çatısını söktü, ev yıkımı olmadı.',
+                summary: 'Şiddetli tipi ve rüzgar kesmesi sırasında kar kütlesini döndüren nadir Doğu Anadolu vakası.'
+            },
+            {
+                id: 't16', cityId: 'diyarbakir', cityName: 'Diyarbakır', district: 'Bismil / Çınar Hattı',
+                date: '04 Nisan 2023', ef: 'EF1', windSpeed: '146 km/s', destroyedHomes: true,
+                damageTitle: 'EVET - 2 Kerpiç Yapı Yıkıldı, 7 Çatı Uçtu',
+                damageDetail: 'Kırsal mahallede 2 eski yapının duvarı yıkıldı, elektrik direkleri devrildi.',
+                summary: 'İlkbahar soğuk cephesi geçişinde Dicle vadisi boyunca ilerleyen şiddetli hortum.'
+            }
+        ];
+
+        // Varsayılan Kartondan Tornado Araçları (Yılbaşı / Kış Modifikasyonlu)
+        const DEFAULT_VEHICLES = [
+            {
+                id: 'v1', cityId: 'antalya', cityName: 'Antalya',
+                name: 'Karton TIV-2 Noel Zırhlısı 🎅',
+                builder: 'wolffitss & Toros Chasers',
+                efRating: 'EF4', chassis: 'tiv',
+                specs: '3 katmanlı oluklu sanayi mukavvası, kırmızı-beyaz şeker kamışı koli bandı zırhı, yere saplanan karton hidrolik pençeler ve yılbaşı LED çakarları.',
+                likes: 68
+            },
+            {
+                id: 'v2', cityId: 'kayseri', cityName: 'Kayseri',
+                name: 'Erciyes Kar Paletli Dominator ❄️',
+                builder: 'wolffitss (Kayseri)',
+                efRating: 'EF3', chassis: 'dominator',
+                specs: 'Erciyes tipisine özel karton kar küreme bıçağı, buzlanma önleyici folyo kaplama, çift kat mukavva gövde ve tepe Doppler radarı.',
+                likes: 54
+            },
+            {
+                id: 'v3', cityId: 'konya', cityName: 'Konya',
+                name: 'Obruk Interceptor Mk-IV Xmas',
+                builder: 'Mertcan K. (Selçuklu)',
+                efRating: 'EF3', chassis: 'tiv',
+                specs: 'Step rüzgarlarına özel çift kat koli kartonu şasi, pipet + masa tenisi topundan anamometre ve kırmızı-yeşil LED ışık zinciri.',
+                likes: 41
+            },
+            {
+                id: 'v4', cityId: 'adana', cityName: 'Adana',
+                name: 'Çukurova Mesonet Pikap (Karton)',
+                builder: 'Caner D. (Seyhan)',
+                efRating: 'EF2', chassis: 'scout',
+                specs: 'Kasa arkasında döner karton radar çanağı, meteoroloji balonu fırlatma rampası ve su geçirmez koli bandı kaplama.',
+                likes: 33
+            },
+            {
+                id: 'v5', cityId: 'izmir', cityName: 'İzmir',
+                name: 'Ege Fırtına Kalkanı TIV-1',
+                builder: 'Selin & Deniz (Urla)',
+                efRating: 'EF2', chassis: 'tiv',
+                specs: 'Kıyı sağanaklarına karşı vernikli mukavva paneller, çift egzoz maketi ve iç kokpit radar ekranı.',
+                likes: 37
+            },
+            {
+                id: 'v6', cityId: 'istanbul', cityName: 'İstanbul',
+                name: 'Bosphorus Blizzard Chaser-34',
+                builder: 'Arda M. (Kadıköy)',
+                efRating: 'EF2', chassis: 'dominator',
+                specs: 'Karadeniz DEK fırtınaları için tasarlanmış aerodinamik karton burun, tavan üstü rüzgar gülü ve kış kamuflajı.',
+                likes: 39
+            },
+            {
+                id: 'v7', cityId: 'ankara', cityName: 'Ankara',
+                name: 'Angora Tornado & Tipi Tankı',
+                builder: 'Oğuzhan B. (Çankaya)',
+                efRating: 'EF3', chassis: 'tiv',
+                specs: 'Ağır hizmet tipi çift oluklu arşiv kolisinden üretildi. 6 tekerlekli kar şasisi ve açılır yan stabilizatör kanatlar.',
+                likes: 31
+            },
+            {
+                id: 'v8', cityId: 'erzurum', cityName: 'Erzurum',
+                name: 'Palandöken Snownado Avcısı ❄️',
+                builder: 'Alperen D. (Yakutiye)',
+                efRating: 'EF3', chassis: 'scout',
+                specs: 'Kar fırtınası ve tipi takibi için termal folyolu karton kabin, dev kar lastikleri ve turuncu sis farları.',
+                likes: 45
+            },
+            {
+                id: 'v9', cityId: 'mersin', cityName: 'Mersin',
+                name: 'Tarsus Kama TIV-X',
+                builder: 'Hakan S.',
+                efRating: 'EF2', chassis: 'tiv',
+                specs: 'Sera bölgelerindeki hortumlar için düşük ağırlık merkezli geniş karton taban ve fosforlu yılbaşı şeritleri.',
+                likes: 24
+            },
+            {
+                id: 'v10', cityId: 'mugla', cityName: 'Muğla',
+                name: 'Göcek Waterspout Avcısı',
+                builder: 'Egehan Y.',
+                efRating: 'EF2', chassis: 'dominator',
+                specs: 'Denizden gelen su hortumları ve aşırı yağmur için streç film + mukavva hibrit su geçirmez zırh.',
+                likes: 28
+            },
+            {
+                id: 'v11', cityId: 'bursa', cityName: 'Bursa',
+                name: 'Uludağ Kar & Fırtına Dominator',
+                builder: 'Kerem T. (Nilüfer)',
+                efRating: 'EF2', chassis: 'dominator',
+                specs: 'Zirve tipisine dayanıklı çift kat oluklu mukavva, ön kar kalkanı ve çatı radar kubbesi.',
+                likes: 27
+            },
+            {
+                id: 'v12', cityId: 'samsun', cityName: 'Samsun',
+                name: 'Karadeniz Radar Ekspresi',
+                builder: 'Yiğit K.',
+                efRating: 'EF1', chassis: 'scout',
+                specs: 'Bafra Ovası gözlemleri için yükseltilmiş karton süspansiyon ve döner anten kulesi.',
+                likes: 21
+            },
+            {
+                id: 'v13', cityId: 'trabzon', cityName: 'Trabzon',
+                name: 'Zigana Dominator 61 Xmas',
+                builder: 'Furkan T.',
+                efRating: 'EF2', chassis: 'dominator',
+                specs: 'Dik yamaçlara tırmanabilen dişli karton lastikler, kırmızı-yeşil LED süsleme ve koli bandı şasi.',
+                likes: 30
+            },
+            {
+                id: 'v14', cityId: 'diyarbakir', cityName: 'Diyarbakır',
+                name: 'Mezopotamya Fırtına Kalkanı',
+                builder: 'Baran A. (Kayapınar)',
+                efRating: 'EF2', chassis: 'tiv',
+                specs: 'Açık ova rüzgarlarına karşı ağırlaştırılmış karton taban plakası ve tepe rüzgar ölçeri.',
+                likes: 23
+            }
+        ];
+
+        // ==========================================
+        // 2. UYGULAMA DURUMU (STATE)
+        // ==========================================
+        let state = {
+            selectedCity: 'ALL',
+            activeTab: 'tornadoes',
+            efFilter: 'ALL',
+            radarMode: 'tornado', // 'tornado' | 'rain' | 'snow'
+            snowEnabled: true,
+            soundEnabled: false,
+            vehicles: []
+        };
+
+        function loadVehicles() {
+            try {
+                const saved = localStorage.getItem('tr_storm_xmas_vehicles_v2');
+                if (saved) {
+                    state.vehicles = JSON.parse(saved);
+                } else {
+                    state.vehicles = [...DEFAULT_VEHICLES];
+                    saveVehicles();
+                }
+            } catch (e) {
+                state.vehicles = [...DEFAULT_VEHICLES];
+            }
+        }
+
+        function saveVehicles() {
+            try {
+                localStorage.setItem('tr_storm_xmas_vehicles_v2', JSON.stringify(state.vehicles));
+            } catch (e) {}
+        }
+
+        // ==========================================
+        // 3. KAR YAĞIŞI CANVAS ANİMASYONU (CHRISTMAS SNOWFALL)
+        // ==========================================
+        let snowCanvas, snowCtx, snowflakes = [], snowAnimId;
+
+        function initSnowfall() {
+            snowCanvas = document.getElementById('snow-canvas');
+            snowCtx = snowCanvas.getContext('2d');
+            resizeSnowCanvas();
+            window.addEventListener('resize', resizeSnowCanvas);
+
+            const count = window.innerWidth < 640 ? 55 : 110;
+            snowflakes = [];
+            for (let i = 0; i < count; i++) {
+                snowflakes.push({
+                    x: Math.random() * snowCanvas.width,
+                    y: Math.random() * snowCanvas.height,
+                    r: Math.random() * 2.8 + 1,
+                    d: Math.random() * 1 + 0.4,
+                    drift: Math.random() * 0.6 - 0.3,
+                    opacity: Math.random() * 0.65 + 0.25
+                });
+            }
+            renderSnow();
+        }
+
+        function resizeSnowCanvas() {
+            if (!snowCanvas) return;
+            snowCanvas.width = window.innerWidth;
+            snowCanvas.height = window.innerHeight;
+        }
+
+        function renderSnow() {
+            if (!state.snowEnabled) {
+                snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+                return;
+            }
+            snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+            snowCtx.fillStyle = 'rgba(240, 249, 255, 0.85)';
+
+            for (let i = 0; i < snowflakes.length; i++) {
+                const f = snowflakes[i];
+                snowCtx.beginPath();
+                snowCtx.globalAlpha = f.opacity;
+                snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                snowCtx.fill();
+
+                f.y += f.d;
+                f.x += f.drift + Math.sin(f.y * 0.015) * 0.35;
+
+                if (f.y > snowCanvas.height) {
+                    f.y = -5;
+                    f.x = Math.random() * snowCanvas.width;
+                }
+                if (f.x > snowCanvas.width) f.x = 0;
+                if (f.x < 0) f.x = snowCanvas.width;
+            }
+            snowCtx.globalAlpha = 1;
+            snowAnimId = requestAnimationFrame(renderSnow);
+        }
+
+        function toggleSnowEffect() {
+            state.snowEnabled = !state.snowEnabled;
+            const btn = document.getElementById('toggle-snow-btn');
+            const text = document.getElementById('snow-btn-text');
+
+            if (state.snowEnabled) {
+                text.textContent = 'Kar: AÇIK';
+                btn.className = 'flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/40 hover:bg-sky-500/30 transition cursor-pointer';
+                renderSnow();
+                showToast('❄️ Yılbaşı kar yağışı efekti açıldı!', 'info');
+            } else {
+                text.textContent = 'Kar: KAPALI';
+                btn.className = 'flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold bg-radar-800 text-slate-400 border border-slate-700 hover:border-slate-500 transition cursor-pointer';
+                cancelAnimationFrame(snowAnimId);
+                snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+            }
+        }
+
+        // ==========================================
+        // 4. SES EFEKTLERİ (Tone.js)
+        // ==========================================
+        let radarSynth = null;
+        let radarLoopInterval = null;
+
+        async function toggleSound() {
+            const btn = document.getElementById('toggle-sound-btn');
+            const icon = document.getElementById('sound-icon');
+            const text = document.getElementById('sound-text');
+
+            if (!state.soundEnabled) {
+                try {
+                    await Tone.start();
+                    if (!radarSynth) {
+                        radarSynth = new Tone.Synth({
+                            oscillator: { type: 'sine' },
+                            envelope: { attack: 0.01, decay: 0.15, sustain: 0, release: 0.2 }
+                        }).toDestination();
+                        radarSynth.volume.value = -16;
+                    }
+                    state.soundEnabled = true;
+                    icon.className = 'fa-solid fa-volume-high text-emerald-400';
+                    text.textContent = 'Ses: AÇIK';
+                    btn.classList.add('border-emerald-500/50', 'bg-emerald-500/10');
+                    playPing(880);
+                    showToast('Doppler radar sonar sesi aktif edildi.', 'success');
+
+                    radarLoopInterval = setInterval(() => {
+                        if (state.soundEnabled) playPing(740);
+                    }, 5000);
+                } catch (e) {
+                    showToast('Ses başlatılamadı.', 'error');
+                }
+            } else {
+                state.soundEnabled = false;
+                icon.className = 'fa-solid fa-volume-xmark text-slate-400';
+                text.textContent = 'Ses Kapalı';
+                btn.classList.remove('border-emerald-500/50', 'bg-emerald-500/10');
+                if (radarLoopInterval) clearInterval(radarLoopInterval);
+            }
+        }
+
+        function playPing(freq = 880) {
+            if (!state.soundEnabled || !radarSynth) return;
+            try { radarSynth.triggerAttackRelease(freq, '16n'); } catch (e) {}
+        }
+
+        function playAlertBeep() {
+            if (!state.soundEnabled || !radarSynth) return;
+            try {
+                const now = Tone.now();
+                radarSynth.triggerAttackRelease('A5', '16n', now);
+                radarSynth.triggerAttackRelease('E6', '16n', now + 0.12);
+            } catch (e) {}
+        }
+
+        // ==========================================
+        // 5. RADAR KATMANLARI (HORTUM / YAĞMUR / KAR) & HARİTA
+        // ==========================================
+        function setRadarMode(mode) {
+            state.radarMode = mode;
+            const sweep = document.getElementById('radar-sweep-overlay');
+            const legend = document.getElementById('radar-legend');
+
+            document.querySelectorAll('.radar-mode-btn').forEach(btn => {
+                btn.className = 'radar-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition cursor-pointer';
+            });
+
+            if (mode === 'tornado') {
+                document.getElementById('mode-tornado').className = 'radar-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-red-500/25 text-red-300 border border-red-500/40 transition cursor-pointer';
+                sweep.className = 'absolute w-[145%] aspect-square rounded-full radar-sweep pointer-events-none z-10';
+                legend.innerHTML = `
+                    <span class="text-slate-400">Hortum dBZ:</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>Zayıf</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>Mezosiklon</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-red-600"></span>Süperhücre</span>
+                `;
+            } else if (mode === 'rain') {
+                document.getElementById('mode-rain').className = 'radar-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500/25 text-sky-300 border border-sky-500/40 transition cursor-pointer';
+                sweep.className = 'absolute w-[145%] aspect-square rounded-full radar-sweep-rain pointer-events-none z-10';
+                legend.innerHTML = `
+                    <span class="text-slate-400">Yağış Şiddeti:</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-400"></span>Hafif (5mm)</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-400"></span>Sağanak (20mm)</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-blue-600"></span>Sel Riski (40+mm)</span>
+                `;
+            } else if (mode === 'snow') {
+                document.getElementById('mode-snow').className = 'radar-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-500/25 text-purple-300 border border-purple-400/40 transition cursor-pointer';
+                sweep.className = 'absolute w-[145%] aspect-square rounded-full radar-sweep-snow pointer-events-none z-10';
+                legend.innerHTML = `
+                    <span class="text-slate-400">Kar & Tipi:</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-200"></span>Hafif Kar</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-purple-400"></span>Yoğun Kar</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-white"></span>Tipi & Blizzard</span>
+                `;
+            }
+
+            renderStormCells();
+            playPing(mode === 'snow' ? 1150 : mode === 'rain' ? 920 : 780);
+        }
+
+        function renderStormCells() {
+            const layer = document.getElementById('storm-cells-layer');
+            layer.innerHTML = '';
+
+            // Moda göre kütle konumları ve renkleri
+            let cells = [];
+            if (state.radarMode === 'tornado') {
+                cells = [
+                    { id: 'sc1', cx: 315, cy: 335, r: 48, fill: 'url(#grad-tornado-high)' },
+                    { id: 'sc2', cx: 535, cy: 315, r: 44, fill: 'url(#grad-tornado-high)' },
+                    { id: 'sc3', cx: 145, cy: 255, r: 40, fill: 'url(#grad-tornado-med)' },
+                    { id: 'sc4', cx: 410, cy: 265, r: 38, fill: 'url(#grad-tornado-med)' },
+                    { id: 'sc5', cx: 195, cy: 105, r: 35, fill: 'url(#grad-tornado-med)' }
+                ];
+            } else if (state.radarMode === 'rain') {
+                cells = [
+                    { id: 'sc1', cx: 315, cy: 332, r: 58, fill: 'url(#grad-rain-high)' },
+                    { id: 'sc2', cx: 165, cy: 295, r: 54, fill: 'url(#grad-rain-high)' },
+                    { id: 'sc3', cx: 505, cy: 320, r: 52, fill: 'url(#grad-rain-high)' },
+                    { id: 'sc4', cx: 645, cy: 110, r: 56, fill: 'url(#grad-rain-high)' },
+                    { id: 'sc5', cx: 205, cy: 115, r: 46, fill: 'url(#grad-rain-med)' },
+                    { id: 'sc6', cx: 775, cy: 265, r: 45, fill: 'url(#grad-rain-med)' }
+                ];
+            } else {
+                // Kar & Tipi Radarı Kütleleri (İç Anadolu, Doğu Anadolu, Karadeniz, Uludağ, İstanbul)
+                cells = [
+                    { id: 'sc1', cx: 795, cy: 165, r: 68, fill: 'url(#grad-snow-high)' },
+                    { id: 'sc2', cx: 530, cy: 225, r: 56, fill: 'url(#grad-snow-high)' },
+                    { id: 'sc3', cx: 395, cy: 215, r: 58, fill: 'url(#grad-snow-high)' },
+                    { id: 'sc4', cx: 215, cy: 135, r: 48, fill: 'url(#grad-snow-high)' },
+                    { id: 'sc5', cx: 680, cy: 125, r: 50, fill: 'url(#grad-snow-med)' }
+                ];
+            }
+
+            cells.forEach(c => {
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                g.setAttribute('id', c.id);
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('cx', c.cx);
+                circle.setAttribute('cy', c.cy);
+                circle.setAttribute('r', c.r);
+                circle.setAttribute('fill', c.fill);
+                g.appendChild(circle);
+                layer.appendChild(g);
+            });
+        }
+
+        function animateStormCells() {
+            let tick = 0;
+            setInterval(() => {
+                tick += 0.04;
+                for (let i = 1; i <= 6; i++) {
+                    const el = document.getElementById(`sc${i}`);
+                    if (el) {
+                        const dx = Math.sin(tick + i) * 11;
+                        const dy = Math.cos(tick * 0.8 + i) * 6;
+                        el.setAttribute('transform', `translate(${dx}, ${dy})`);
+                    }
+                }
+            }, 60);
+        }
+
+        // ==========================================
+        // 6. HARİTA ŞEHİRLERİ & SAATLİK TAHMİN RENDER
+        // ==========================================
+        function initUI() {
+            loadVehicles();
+            initSnowfall();
+            populateCitySelectors();
+            renderStormCells();
+            renderMapCities();
+            updateClock();
+            setInterval(updateClock, 1000);
+            animateStormCells();
+            selectCity('ALL');
+        }
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('utc-clock').textContent = `${now.toLocaleTimeString('tr-TR', { hour12: false })} TRT`;
+        }
+
+        function populateCitySelectors() {
+            const topSelect = document.getElementById('city-selector');
+            const modalSelect = document.getElementById('v-city');
+            const quickPills = document.getElementById('quick-city-pills');
+
+            CITIES_DATA.forEach(city => {
+                const opt1 = document.createElement('option');
+                opt1.value = city.id;
+                opt1.textContent = `${city.plate} - ${city.name}`;
+                topSelect.appendChild(opt1);
+
+                const opt2 = document.createElement('option');
+                opt2.value = city.id;
+                opt2.textContent = `${city.name} (${city.plate})`;
+                modalSelect.appendChild(opt2);
+
+                const pill = document.createElement('button');
+                pill.textContent = city.name;
+                pill.dataset.cityPill = city.id;
+                pill.onclick = () => selectCity(city.id);
+                pill.className = 'city-pill shrink-0 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-radar-900/90 hover:bg-red-500/20 text-slate-300 hover:text-amber-300 border border-slate-700/80 transition cursor-pointer';
+                quickPills.appendChild(pill);
+            });
+        }
+
+        function renderMapCities() {
+            const citiesLayer = document.getElementById('cities-layer');
+            citiesLayer.innerHTML = '';
+
+            CITIES_DATA.forEach(city => {
+                const isSelected = state.selectedCity === city.id;
+                const dotColor = city.riskLevel === 'high' ? '#ef4444' : '#10b981';
+
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                g.setAttribute('class', 'cursor-pointer');
+                g.onclick = () => selectCity(city.id);
+
+                const pulse = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                pulse.setAttribute('cx', city.x);
+                pulse.setAttribute('cy', city.y);
+                pulse.setAttribute('r', isSelected ? '15' : '8');
+                pulse.setAttribute('fill', isSelected ? '#f59e0b' : dotColor);
+                pulse.setAttribute('class', 'city-pulse pointer-events-none');
+                g.appendChild(pulse);
+
+                if (isSelected) {
+                    const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    ring.setAttribute('cx', city.x);
+                    ring.setAttribute('cy', city.y);
+                    ring.setAttribute('r', '14');
+                    ring.setAttribute('fill', 'none');
+                    ring.setAttribute('stroke', '#f59e0b');
+                    ring.setAttribute('stroke-width', '2');
+                    ring.setAttribute('stroke-dasharray', '3 2');
+                    g.appendChild(ring);
+                }
+
+                const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                dot.setAttribute('cx', city.x);
+                dot.setAttribute('cy', city.y);
+                dot.setAttribute('r', isSelected ? '6.5' : '4.5');
+                dot.setAttribute('fill', isSelected ? '#f59e0b' : dotColor);
+                dot.setAttribute('stroke', '#04090d');
+                dot.setAttribute('stroke-width', '1.5');
+                g.appendChild(dot);
+
+                const labelBg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                const labelWidth = city.name.length * 6.5 + 14;
+                labelBg.setAttribute('x', city.x - labelWidth / 2);
+                labelBg.setAttribute('y', city.y - 23);
+                labelBg.setAttribute('width', labelWidth);
+                labelBg.setAttribute('height', '15');
+                labelBg.setAttribute('rx', '4');
+                labelBg.setAttribute('fill', isSelected ? '#ef4444' : 'rgba(4, 9, 13, 0.88)');
+                labelBg.setAttribute('stroke', isSelected ? '#fef08a' : 'rgba(51, 65, 85, 0.85)');
+                labelBg.setAttribute('stroke-width', '0.9');
+                g.appendChild(labelBg);
+
+                const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                text.setAttribute('x', city.x);
+                text.setAttribute('y', city.y - 12.5);
+                text.setAttribute('text-anchor', 'middle');
+                text.setAttribute('fill', isSelected ? '#ffffff' : '#f1f5f9');
+                text.setAttribute('font-size', '9.5');
+                text.setAttribute('font-weight', '700');
+                text.setAttribute('font-family', 'Inter, sans-serif');
+                text.textContent = city.name;
+                g.appendChild(text);
+
+                citiesLayer.appendChild(g);
+            });
+        }
+
+        function zoomToCity(city) {
+            const group = document.getElementById('map-transform-group');
+            const resetBtn = document.getElementById('reset-zoom-btn');
+
+            if (!city) {
+                group.style.transform = 'translate(0px, 0px) scale(1)';
+                resetBtn.classList.add('hidden');
+                return;
+            }
+
+            const scale = 1.95;
+            const translateX = (500 - city.x) * scale;
+            const translateY = (230 - city.y) * scale;
+
+            group.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+            resetBtn.classList.remove('hidden');
+        }
+
+        function resetZoom() {
+            selectCity('ALL');
+        }
+
+        function renderHourlyForecast(cityObj) {
+            const grid = document.getElementById('hourly-forecast-grid');
+            const label = document.getElementById('forecast-city-label');
+
+            const defaultHourly = [
+                { time: '15:00', icon: '🌧️', rain: '80%', snow: '35%', temp: '5°' },
+                { time: '18:00', icon: '⛈️', rain: '88%', snow: '45%', temp: '3°' },
+                { time: '21:00', icon: '🌨️', rain: '60%', snow: '70%', temp: '1°' },
+                { time: '00:00', icon: '❄️', rain: '35%', snow: '85%', temp: '-1°' },
+                { time: '03:00', icon: '❄️', rain: '25%', snow: '80%', temp: '-2°' },
+                { time: '06:00', icon: '🌨️', rain: '30%', snow: '65%', temp: '-1°' }
+            ];
+
+            const list = cityObj ? cityObj.hourly : defaultHourly;
+            label.textContent = cityObj ? `${cityObj.name} (${cityObj.plate})` : 'Türkiye Geneli';
+
+            grid.innerHTML = list.map(item => `
+                <div class="bg-radar-950 border border-slate-800 hover:border-sky-500/40 rounded-xl p-2.5 text-center transition">
+                    <div class="text-[11px] font-mono text-slate-400">${item.time}</div>
+                    <div class="text-xl my-1">${item.icon}</div>
+                    <div class="text-xs font-extrabold text-white mb-1">${item.temp}</div>
+                    <div class="flex items-center justify-center gap-2 text-[10px] font-mono">
+                        <span class="text-sky-400" title="Yağmur İhtimali">💧${item.rain}</span>
+                        <span class="text-purple-300" title="Kar İhtimali">❄️${item.snow}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ==========================================
+        // 7. ŞEHİR SEÇİMİ VE PANEL GÜNCELLEME
+        // ==========================================
+        function selectCity(cityId) {
+            state.selectedCity = cityId;
+            document.getElementById('city-selector').value = cityId;
+
+            document.querySelectorAll('.city-pill').forEach(p => {
+                if (p.dataset.cityPill === cityId) {
+                    p.classList.add('bg-red-600', 'text-white', 'border-amber-400');
+                    p.classList.remove('bg-radar-900/90', 'text-slate-300');
+                } else {
+                    p.classList.remove('bg-red-600', 'text-white', 'border-amber-400');
+                    p.classList.add('bg-radar-900/90', 'text-slate-300');
+                }
+            });
+
+            const cityObj = CITIES_DATA.find(c => c.id === cityId);
+
+            if (cityObj) {
+                playAlertBeep();
+                zoomToCity(cityObj);
+                document.getElementById('panel-region-badge').textContent = cityObj.region;
+                document.getElementById('panel-plate-code').textContent = `PLAKA: ${cityObj.plate}`;
+                document.getElementById('panel-city-name').textContent = `${cityObj.name} Kış & Fırtına İstasyonu`;
+                document.getElementById('panel-city-desc').textContent = cityObj.desc;
+
+                // 6'lı Telemetri Güncelleme
+                document.getElementById('stat-tornado-risk').textContent = cityObj.tornadoRisk;
+                document.getElementById('stat-cape').textContent = `CAPE: ${cityObj.cape}`;
+                document.getElementById('stat-rain-risk').textContent = cityObj.rainRisk;
+                document.getElementById('stat-rain-note').textContent = cityObj.rainNote;
+                document.getElementById('stat-snow-risk').textContent = cityObj.snowRisk;
+                document.getElementById('stat-snow-note').textContent = cityObj.snowNote;
+                document.getElementById('stat-wind').textContent = cityObj.wind;
+                document.getElementById('stat-temp').textContent = `Sıcaklık: ${cityObj.temp}`;
+                document.getElementById('stat-hail').textContent = cityObj.hail;
+                document.getElementById('stat-lightning').textContent = cityObj.lightning;
+
+                const cityVehiclesCount = state.vehicles.filter(v => v.cityId === cityId).length;
+                document.getElementById('stat-vehicles').textContent = `${cityVehiclesCount} Karton Araç`;
+
+                document.getElementById('v-city').value = cityId;
+            } else {
+                zoomToCity(null);
+                document.getElementById('panel-region-badge').textContent = 'TÜM TÜRKİYE';
+                document.getElementById('panel-plate-code').textContent = 'ULUSAL AĞ';
+                document.getElementById('panel-city-name').textContent = 'Türkiye Geneli Kayıtlar';
+                document.getElementById('panel-city-desc').textContent = 'Haritadan bir şehir seçerek yağmur/kar risklerini, geçmiş hortum yıkımlarını ve karton takip araçlarını inceleyin.';
+
+                document.getElementById('stat-tornado-risk').textContent = 'AKTİF TAKİP (%64)';
+                document.getElementById('stat-cape').textContent = 'CAPE: 1,750 J/kg';
+                document.getElementById('stat-rain-risk').textContent = '%84 (34 mm/sa)';
+                document.getElementById('stat-rain-note').textContent = 'Kıyı Kesimlerde Sağanak';
+                document.getElementById('stat-snow-risk').textContent = '%78 (32 cm Kar)';
+                document.getElementById('stat-snow-note').textContent = 'İç ve Doğu Kesimler Karlı';
+                document.getElementById('stat-wind').textContent = '84 km/s (Maks)';
+                document.getElementById('stat-temp').textContent = 'Ulusal Kış Sistemi';
+                document.getElementById('stat-hail').textContent = '2.4 cm Dolu Riski';
+                document.getElementById('stat-lightning').textContent = '45 Çakım / Dk';
+                document.getElementById('stat-vehicles').textContent = `${state.vehicles.length} Karton Araç`;
+            }
+
+            renderHourlyForecast(cityObj);
+            renderMapCities();
+            renderTornadoList();
+            renderVehicleList();
+        }
+
+        function switchTab(tabName) {
+            state.activeTab = tabName;
+            const tabTornado = document.getElementById('tab-tornadoes');
+            const tabVehicle = document.getElementById('tab-vehicles');
+            const viewTornado = document.getElementById('view-tornadoes');
+            const viewVehicle = document.getElementById('view-vehicles');
+
+            if (tabName === 'tornadoes') {
+                tabTornado.className = 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer bg-emerald-500 text-slate-950 shadow';
+                tabVehicle.className = 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:text-white hover:bg-radar-800';
+                viewTornado.classList.remove('hidden');
+                viewVehicle.classList.add('hidden');
+            } else {
+                tabVehicle.className = 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer bg-amber-500 text-slate-950 shadow';
+                tabTornado.className = 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:text-white hover:bg-radar-800';
+                viewVehicle.classList.remove('hidden');
+                viewTornado.classList.add('hidden');
+                playPing(1046);
+            }
+        }
+
+        // ==========================================
+        // 8. GEÇMİŞ HORTUMLAR LİSTESİ & EF FİLTRESİ
+        // ==========================================
+        function filterEF(ef) {
+            state.efFilter = ef;
+            document.querySelectorAll('.ef-filter-btn').forEach(btn => {
+                if (btn.dataset.ef === ef) {
+                    btn.classList.add('ring-2', 'ring-white/60');
+                } else {
+                    btn.classList.remove('ring-2', 'ring-white/60');
+                }
+            });
+            renderTornadoList();
+        }
+
+        function getEFBadgeStyle(ef) {
+            switch (ef) {
+                case 'EF0': return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+                case 'EF1': return 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+                case 'EF2': return 'bg-orange-500/20 text-orange-300 border-orange-500/40';
+                case 'EF3':
+                case 'EF4': return 'bg-red-500/25 text-red-300 border-red-500/50 animate-pulse';
+                default: return 'bg-slate-700 text-slate-200 border-slate-600';
+            }
+        }
+
+        function renderTornadoList() {
+            const container = document.getElementById('tornado-list');
+            let filtered = TORNADO_RECORDS;
+
+            if (state.selectedCity !== 'ALL') {
+                filtered = filtered.filter(t => t.cityId === state.selectedCity);
+            }
+
+            document.getElementById('badge-tornado-count').textContent = filtered.length;
+
+            if (state.efFilter !== 'ALL') {
+                filtered = filtered.filter(t => t.ef === state.efFilter);
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-10 px-4 bg-radar-950/60 border border-dashed border-slate-800 rounded-2xl">
+                        <i class="fa-solid fa-wind text-3xl text-slate-600 mb-2"></i>
+                        <p class="text-sm font-semibold text-slate-300">Bu filtreye uygun hortum kaydı bulunamadı.</p>
+                        <p class="text-xs text-slate-500 mt-1">Farklı bir EF şiddet seviyesi veya şehir seçmeyi deneyin.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(t => `
+                <article class="bg-radar-950 border border-slate-800 hover:border-slate-700 rounded-xl p-3.5 transition shadow-md">
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-bold text-emerald-400">${t.cityName}</span>
+                                <span class="text-slate-600">•</span>
+                                <span class="text-xs text-slate-300 font-medium">${t.district}</span>
+                            </div>
+                            <div class="text-[11px] font-mono text-slate-400 mt-0.5">
+                                <i class="fa-regular fa-calendar mr-1"></i>${t.date} &nbsp;|&nbsp; <i class="fa-solid fa-gauge mr-1"></i>Rüzgar: <strong class="text-slate-200">${t.windSpeed}</strong>
+                            </div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold border ${getEFBadgeStyle(t.ef)} shrink-0">
+                            ${t.ef} GÜCÜ
+                        </span>
+                    </div>
+
+                    <div class="p-2.5 rounded-lg mb-2 border ${t.destroyedHomes ? 'bg-red-950/35 border-red-500/35' : 'bg-emerald-950/25 border-emerald-500/25'}">
+                        <div class="flex items-center gap-1.5 text-xs font-extrabold ${t.destroyedHomes ? 'text-red-400' : 'text-emerald-400'}">
+                            <i class="fa-solid ${t.destroyedHomes ? 'fa-house-crack' : 'fa-house-circle-check'}"></i>
+                            <span>Ev Yıktı mı? — ${t.damageTitle}</span>
+                        </div>
+                        <p class="text-xs text-slate-300 mt-1 leading-relaxed">${t.damageDetail}</p>
+                    </div>
+
+                    <p class="text-[11px] text-slate-400 italic">
+                        <i class="fa-solid fa-radar text-emerald-500/70 mr-1"></i> ${t.summary}
+                    </p>
+                </article>
+            `).join('');
+        }
+
+        // ==========================================
+        // 9. KARTONDAN TORNADO ARAÇLARI VİTRİNİ (YILBAŞI SÜSLEMELİ SVG)
+        // ==========================================
+        function getCardboardVehicleSVG(chassisType) {
+            if (chassisType === 'dominator') {
+                return `
+                <svg viewBox="0 0 240 100" class="w-full h-24 drop-shadow-md">
+                    <ellipse cx="120" cy="88" rx="95" ry="6" fill="rgba(0,0,0,0.45)"/>
+                    <polygon points="25,75 42,42 105,34 185,38 215,62 212,76" fill="#c69661" stroke="#5c3d1e" stroke-width="2.5" stroke-linejoin="round"/>
+                    <!-- Yılbaşı Şeker Kamışı Koli Bandı -->
+                    <rect x="92" y="35" width="12" height="40" fill="#ef4444" opacity="0.7"/>
+                    <rect x="155" y="37" width="12" height="39" fill="#10b981" opacity="0.7"/>
+                    <polygon points="48,46 90,41 90,53 42,53" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+                    <rect x="108" y="42" width="38" height="11" rx="2" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+                    <!-- Tepe Yılbaşı LED Çakar -->
+                    <rect x="115" y="28" width="22" height="6" rx="2" fill="#ef4444" stroke="#fef08a" stroke-width="1"/>
+                    <line x1="165" y1="38" x2="165" y2="18" stroke="#cbd5e1" stroke-width="2"/>
+                    <circle cx="165" cy="17" r="4.5" fill="#fbbf24"/>
+                    <rect x="35" y="75" width="170" height="5" fill="#8c6234" stroke="#452b11" stroke-width="1"/>
+                    <circle cx="65" cy="78" r="12" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+                    <circle cx="65" cy="78" r="5" fill="#b48a5a"/>
+                    <circle cx="178" cy="78" r="12" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+                    <circle cx="178" cy="78" r="5" fill="#b48a5a"/>
+                </svg>`;
+            } else if (chassisType === 'scout') {
+                return `
+                <svg viewBox="0 0 240 100" class="w-full h-24 drop-shadow-md">
+                    <ellipse cx="120" cy="88" rx="95" ry="6" fill="rgba(0,0,0,0.45)"/>
+                    <polygon points="28,74 36,48 75,36 125,36 125,54 208,54 208,74" fill="#c69661" stroke="#5c3d1e" stroke-width="2.5" stroke-linejoin="round"/>
+                    <rect x="118" y="36" width="10" height="38" fill="#ef4444" opacity="0.65"/>
+                    <polygon points="44,49 76,40 112,40 112,52 40,52" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+                    <rect x="155" y="42" width="14" height="12" fill="#8c6234" stroke="#452b11" stroke-width="1.5"/>
+                    <path d="M 142,22 Q 162,44 185,20" fill="#e2e8f0" stroke="#475569" stroke-width="2.5"/>
+                    <line x1="163" y1="30" x2="173" y2="14" stroke="#ef4444" stroke-width="2"/>
+                    <circle cx="173" cy="14" r="3.5" fill="#10b981"/>
+                    <circle cx="65" cy="76" r="13" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+                    <circle cx="65" cy="76" r="5" fill="#b48a5a"/>
+                    <circle cx="176" cy="76" r="13" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+                    <circle cx="176" cy="76" r="5" fill="#b48a5a"/>
+                </svg>`;
+            } else {
+                return `
+                <svg viewBox="0 0 240 100" class="w-full h-24 drop-shadow-md">
+                    <ellipse cx="120" cy="88" rx="98" ry="6" fill="rgba(0,0,0,0.45)"/>
+                    <polygon points="18,78 58,34 155,34 218,66 218,78" fill="#b98752" stroke="#5c3d1e" stroke-width="2.5" stroke-linejoin="round"/>
+                    <line x1="58" y1="34" x2="72" y2="78" stroke="#6e4923" stroke-width="2"/>
+                    <line x1="155" y1="34" x2="142" y2="78" stroke="#6e4923" stroke-width="2"/>
+                    <rect x="102" y="34" width="14" height="44" fill="#ef4444" opacity="0.65"/>
+                    <polygon points="56,44 96,41 96,49 50,49" fill="#090d16" stroke="#94a3b8" stroke-width="1.2"/>
+                    <rect x="118" y="41" width="32" height="8" fill="#090d16" stroke="#94a3b8" stroke-width="1.2"/>
+                    <rect x="82" y="72" width="8" height="15" fill="#ef4444" stroke="#7f1d1d" stroke-width="1.2"/>
+                    <rect x="132" y="72" width="8" height="15" fill="#10b981" stroke="#065f46" stroke-width="1.2"/>
+                    <rect x="85" y="22" width="26" height="12" rx="2" fill="#8c6234" stroke="#452b11" stroke-width="1.5"/>
+                    <circle cx="98" cy="28" r="4" fill="#fbbf24"/>
+                    <circle cx="52" cy="78" r="11" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+                    <circle cx="175" cy="78" r="11" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+                </svg>`;
+            }
+        }
+
+        function renderVehicleList() {
+            const container = document.getElementById('vehicle-list');
+            let filtered = state.vehicles;
+
+            if (state.selectedCity !== 'ALL') {
+                filtered = filtered.filter(v => v.cityId === state.selectedCity);
+            }
+
+            document.getElementById('badge-vehicle-count').textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-10 px-4 bg-radar-950/60 border border-dashed border-amber-500/30 rounded-2xl">
+                        <i class="fa-solid fa-box-open text-3xl text-amber-500/60 mb-2"></i>
+                        <p class="text-sm font-bold text-slate-200">Bu şehirde henüz kayıtlı karton tornado aracı yok!</p>
+                        <p class="text-xs text-slate-400 mt-1 mb-4">Karton kolilerden yaptığın ilk TIV veya Dominator aracını bu şehre sen ekle.</p>
+                        <button onclick="openAddVehicleModal()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition cursor-pointer">
+                            + İlk Karton Aracı Ekle
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(v => `
+                <article class="bg-radar-950 border border-amber-500/30 hover:border-red-500/60 rounded-2xl overflow-hidden transition shadow-lg">
+                    <div class="relative bg-gradient-to-b from-slate-900 to-radar-950 px-4 pt-3 pb-1 border-b border-slate-800/80">
+                        <div class="flex items-center justify-between text-[10px] font-mono mb-1">
+                            <span class="px-2 py-0.5 rounded bg-red-500/15 text-red-300 border border-red-500/35 font-bold">
+                                <i class="fa-solid fa-location-dot mr-1"></i>${v.cityName}
+                            </span>
+                            <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">
+                                Zırh Direnci: ${v.efRating}
+                            </span>
+                        </div>
+                        ${getCardboardVehicleSVG(v.chassis)}
+                    </div>
+
+                    <div class="p-3.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-extrabold text-white">${v.name}</h3>
+                                <p class="text-[11px] text-amber-400/90 font-medium mt-0.5">
+                                    <i class="fa-solid fa-user-astronaut mr-1"></i>Yapımcı: ${v.builder}
+                                </p>
+                            </div>
+                            <button onclick="likeVehicle('${v.id}')" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-radar-800 hover:bg-red-500/20 text-slate-300 hover:text-amber-300 border border-slate-700 transition text-xs font-mono font-bold cursor-pointer" title="Karton Tasarımı Beğen">
+                                <i class="fa-solid fa-fire text-amber-400"></i>
+                                <span>${v.likes}</span>
+                            </button>
+                        </div>
+
+                        <div class="mt-2.5 p-2.5 rounded-xl bg-radar-900/90 border border-slate-800 text-xs text-slate-300 leading-relaxed">
+                            <span class="text-[10px] font-mono uppercase text-slate-500 block mb-0.5">Karton Modifikasyon & Kış Donanımı:</span>
+                            ${v.specs}
+                        </div>
+                    </div>
+                </article>
+            `).join('');
+        }
+
+        function likeVehicle(id) {
+            const vehicle = state.vehicles.find(v => v.id === id);
+            if (vehicle) {
+                vehicle.likes += 1;
+                saveVehicles();
+                renderVehicleList();
+                playPing(1200);
+            }
+        }
+
+        // ==========================================
+        // 10. MODAL & PANO KOPYALAMA & TOAST
+        // ==========================================
+        function openAddVehicleModal() {
+            if (state.selectedCity !== 'ALL') {
+                document.getElementById('v-city').value = state.selectedCity;
+            }
+            document.getElementById('add-vehicle-modal').classList.remove('hidden');
+        }
+
+        function closeAddVehicleModal() {
+            document.getElementById('add-vehicle-modal').classList.add('hidden');
+        }
+
+        function handleAddVehicle(e) {
+            e.preventDefault();
+            const name = document.getElementById('v-name').value.trim();
+            const builder = document.getElementById('v-builder').value.trim();
+            const cityId = document.getElementById('v-city').value;
+            const efRating = document.getElementById('v-ef').value;
+            const specs = document.getElementById('v-specs').value.trim();
+            const chassis = document.querySelector('input[name="v-chassis"]:checked').value;
+
+            const cityObj = CITIES_DATA.find(c => c.id === cityId);
+
+            const newVehicle = {
+                id: 'v_' + Date.now(),
+                cityId: cityId,
+                cityName: cityObj ? cityObj.name : 'Türkiye',
+                name: name,
+                builder: builder,
+                efRating: efRating,
+                chassis: chassis,
+                specs: specs,
+                likes: 1
+            };
+
+            state.vehicles.unshift(newVehicle);
+            saveVehicles();
+            closeAddVehicleModal();
+            document.getElementById('vehicle-form').reset();
+
+            selectCity(cityId);
+            switchTab('vehicles');
+            showToast(`🎄 "${name}" karton aracı ${newVehicle.cityName} filosuna eklendi!`, 'success');
+        }
+
+        function copyDiscordUsername() {
+            const tempInput = document.createElement('input');
+            tempInput.value = 'sazyreal';
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                playPing(1320);
+                showToast('Discord kullanıcı adı kopyalandı: sazyreal', 'success');
+            } catch (err) {
+                showToast('Discord: sazyreal', 'info');
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-emerald-950/95 border-emerald-500 text-emerald-200',
+                error: 'bg-red-950/95 border-red-500 text-red-200',
+                info: 'bg-radar-900/95 border-amber-500 text-amber-200'
+            };
+
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-xs font-semibold flex items-center gap-2.5 transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid fa-snowflake text-sky-300"></i><span>${message}</span>`;
+            
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        window.addEventListener('DOMContentLoaded', initUI);
+    </script>
+</body>
+</html>
